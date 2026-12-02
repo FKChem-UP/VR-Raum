@@ -10,7 +10,11 @@ const components = {};
 const el = {isConnected: true, sceneEl: {}, components: {}};
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/xray-demo.js"), "utf8"), {
   window: {FKCVR: F}, document: {getElementById: () => el},
-  AFRAME: {THREE: {}, registerComponent(name, spec) { components[name] = spec; }}
+  AFRAME: {THREE: {Mesh: class {
+    position = {set(...values) { this.values = values; }};
+    scale = {setScalar() {}};
+    userData = {};
+  }}, registerComponent(name, spec) { components[name] = spec; }}
 });
 let placed = 0, highlighted = 0;
 const markerMesh = {};
@@ -65,7 +69,7 @@ assert.equal(inspected,null); assert.ok(rayDisplay.visible);
 demo.detectorGuides={};demo.detectorLabels={};demo.setAngleGrid(false);
 assert.equal(demo.detectorGuides.visible,false);assert.equal(demo.detectorLabels.visible,false);
 const {projectDirection, angleGuides, scanFrame, scanModes, reflectionTolerance,
-  beamstop, stopEntrance, blockedByBeamstop} = F.XrayDemo;
+  beamstop, stopEntrance, blockedByBeamstop, detectorSizes} = F.XrayDemo;
 assert.ok(reflectionTolerance > 0.0035 && reflectionTolerance < 0.01);
 assert.ok(beamstop.center + beamstop.length / 2 < 4.7 * 40 / 60 - 0.012,
   "Beamstop steht auch vor der nächstgelegenen Detektorfläche bei 0°");
@@ -74,6 +78,7 @@ assert.equal(blockedByBeamstop({x: 0, y: 0.04, z: 1}), true);
 assert.equal(blockedByBeamstop({x: 0.09, y: 0, z: 1}), false);
 assert.equal(stopEntrance, beamstop.center - beamstop.length / 2);
 for (const mode of Object.keys(scanModes)) {
+  if (mode === "plate") continue;
   const frames = [0, 5, 10, 15, 20].map(time => scanFrame(mode, time));
   assert.equal(new Set(frames.map(frame => frame.omega)).size, mode === "detector" ? 1 : 5);
   assert.equal(new Set(frames.map(frame => frame.detector)).size, mode === "crystal" ? 1 : 5);
@@ -90,6 +95,34 @@ for (const mode of Object.keys(scanModes)) {
     assert.equal(slew.detector === frame.detector, mode === "crystal");
   });
 }
+for (let t = 0; t <= 30; t += 0.25) {
+  const frame = scanFrame("plate", t);
+  assert.equal(frame.detector, 0);
+  assert.equal(frame.moving, false);
+  assert.equal(frame.omega, scanFrame("rotation", t).omega);
+}
+assert.deepEqual(Array.from(detectorSizes.moving), [2 * 2.8, 2 * 2.3]);
+assert.ok(detectorSizes.plate[0] > detectorSizes.moving[0] * 2);
+const edge = projectDirection(Math.sin(Math.PI / 4), 0, Math.cos(Math.PI / 4), 0, 1, 4.7)[0];
+assert.ok(edge > detectorSizes.moving[0] / 2 && edge < detectorSizes.plate[0] / 2);
+const v = (x, y, z) => ({x, y, z, dot(other) { return this.x*other.x + this.y*other.y + this.z*other.z; },
+  clone() { return v(this.x, this.y, this.z); }, copy(other) { Object.assign(this, other); return this; },
+  multiplyScalar(f) { this.x *= f; this.y *= f; this.z *= f; return this; }});
+const wideRay = {key: "1,0,0", direction: v(Math.SQRT1_2, 0, Math.SQRT1_2)};
+const centerRay = {key: "0,0,1", direction: v(0, 0, 1)};
+const projection = {...components["fkc-xray-demo"], reflections: [wideRay, centerRay],
+  normal: v(0, 0, 1), horizontal: v(1, 0, 0), endTemp: v(0, 0, 0), time: 2,
+  detectorDistance: 60, detectorRadius: 4.7, exposure: 1, spotMaterial: {}, detector: {add() {}},
+  spots: [], frameHits: new Set(), reflectionDisplays: [], reflectionParticles: {}};
+for (const size of ["moving", "plate"]) {
+  [projection.detectorWidth, projection.detectorHeight] = detectorSizes[size];
+  projection.projectReflections(false);
+  assert.equal(centerRay.hit, false, "Beamstop schattet das Zentrum in beiden Modi ab");
+  assert.equal(projection.spots.length, size === "plate" ? 1 : 0);
+}
+assert.equal(projection.spots[0].userData.reflectionPoint.key, wideRay.key);
+assert.notEqual(projection.spots[0].userData.reflectionPoint.direction, wideRay.direction);
+assert.equal(projection.spots[0].userData.exposedAt, 2);
 assert.equal(Object.keys(scanModes)[0], "rotation");
 const control = {...components["fkc-xray-demo"], shown: true, scanMode: "step", time: 0,
   clearSpots() {}, clearInformation() {}, updateFrame(force) { assert.ok(force); }};
@@ -114,6 +147,26 @@ control.setDetectorDistance(100);
 assert.equal(control.time, 5, "Änderung während der Fahrt kehrt zur letzten Messposition zurück");
 control.setDetectorDistance(90);
 assert.equal(control.detectorDistance, 100);
+const scale = () => ({set(...values) { this.values = values; }});
+Object.assign(control, {detectorHousing: {scale: scale()}, detectorFace: {scale: scale()},
+  detectorLabels: {scale: scale()}, detectorInfo: {}, guideAngle: 0});
+control.setScanMode("plate");
+assert.equal(control.detectorInfo.title, "Starre Photoplatte");
+assert.deepEqual(control.detectorFace.scale.values, [12, 5, 1]);
+assert.deepEqual(control.detectorLabels.scale.values, [12, 5, 1]);
+assert.equal(control.guideAngle, undefined);
+control.nextFrame();
+control.showZeroAngle();
+assert.equal(control.time, 5);
+assert.equal(control.scanMode, "plate");
+control.setScanMode("rotation");
+assert.deepEqual(control.detectorFace.scale.values, [5.6, 4.6, 1]);
+const exposureTime = 2.5;
+Object.assign(demo, {time: 3, scanMode: "plate", updateFrame(force, preserveSpots) {
+  assert.equal(this.time, exposureTime); assert.equal(force, true); assert.equal(preserveSpots, true);
+}});
+demo.toggleReflection(point, exposureTime);
+assert.equal(inspected, point);
 const {spotStyle} = F.XrayDemo;
 assert.ok(spotStyle(40, 1).opacity > spotStyle(60, 1).opacity);
 assert.ok(spotStyle(60, 1).opacity > spotStyle(100, 1).opacity);

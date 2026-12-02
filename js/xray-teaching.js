@@ -5,6 +5,9 @@
   const T = AFRAME.THREE;
   const gold = 0xffd350;
   const assetDir = "./assets/xray/";
+  const spectrumColors = Object.freeze({alpha: "#73ffa3", beta: "#dc7aff", brake: "#ff9948"});
+  const wavelength = energy => 12.39841984 / energy; // E in keV, λ in Å
+  const decimal = (value, digits) => value.toFixed(digits).replace(".", ",");
 
   function canvasMap(demo, w, h) {
     const canvas = document.createElement("canvas");
@@ -29,12 +32,25 @@
     ctx.fillText(value, x, y, max);
   }
 
+  // Corresponding wavelengths at the energy ticks, not a second linear axis.
+  function spectrumAxis(ctx, X, base, energies, digits = 0) {
+    ctx.save();
+    ctx.textAlign = "center";
+    for (const energy of energies) {
+      const x = X(energy);
+      ctx.fillStyle = "#b7ccd8"; ctx.fillRect(x - 1, base, 2, 7);
+      text(ctx, decimal(energy, digits), x, base + 30, 21);
+      text(ctx, energy === 0 ? "∞" : decimal(wavelength(energy), 3), x, base + 57, 21, "#a9dce9");
+    }
+    ctx.restore();
+  }
+
   function spectra(demo) {
     const {ctx, texture} = board(demo, 1024, 560, 4.4, [-2.6, 2.6, 2.65]);
     ctx.fillStyle = "#102738"; ctx.fillRect(0, 0, 1024, 560);
     text(ctx, "Was wählt der Graphit-Monochromator aus?", 22, 52, 42);
     for (const after of [false, true]) {
-      const x = after ? 574 : 65, w = 390, base = 339;
+      const x = after ? 574 : 65, w = 390, base = 316;
       text(ctx, after ? "An der Probe" : "Vor der Optik", x, 105, 34);
       text(ctx, "relative Intensität", x, 143, 23);
       const pass = e => Math.exp(-0.5*((e-17.44)/0.36)**2);
@@ -42,7 +58,7 @@
       const X = e => x+w*e/50, Y = v => base-172*v;
       ctx.strokeStyle = "#b7ccd8"; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(x, 158); ctx.lineTo(x,base); ctx.lineTo(x+w,base); ctx.stroke();
-      ctx.strokeStyle = "#ffba74"; ctx.lineWidth = 4; ctx.beginPath();
+      ctx.strokeStyle = spectrumColors.brake; ctx.lineWidth = 4; ctx.beginPath();
       for (let i=0;i<=500;i++) {
         const e = i/10, y=Y(background(e)*(after ? pass(e) : 1));
         if (!i) ctx.moveTo(x,y); else ctx.lineTo(X(e),y);
@@ -51,14 +67,15 @@
       // Same energy and intensity axes. The α doublet is unresolved at this scale.
       for (const [e, strength] of [[17.37,0.30],[17.48,0.62],[19.61,0.18]]) {
         const transmission = after ? pass(e) : 1;
-        ctx.strokeStyle = e < 18 ? "#73ffa3" : "#dc7aff";
+        ctx.strokeStyle = e < 18 ? spectrumColors.alpha : spectrumColors.beta;
         ctx.beginPath(); ctx.moveTo(X(e),Y(background(e)*transmission));
         ctx.lineTo(X(e),Y((background(e)+strength)*transmission)); ctx.stroke();
       }
-      text(ctx,"Kα₁/₂",X(17.4)-37,174,22,"#73ffa3");
-      if (!after) text(ctx,"Kβ",X(19.6)+6,245,22,"#dc7aff");
-      for (const e of [0, 10, 20, 30, 40, 50]) text(ctx, String(e), X(e)-9, 368, 22);
-      text(ctx, "Photonenenergie / keV", x+64, 401, 24);
+      text(ctx,"Kα₁/₂",X(17.4)-37,154,22,spectrumColors.alpha);
+      if (!after) text(ctx,"Kβ₁",X(19.6)+6,223,22,spectrumColors.beta);
+      spectrumAxis(ctx, X, base, [0, 10, 20, 30, 40, 50]);
+      text(ctx, "Energie / keV", x+14, 410, 23);
+      text(ctx, "Wellenlänge / Å", x+202, 410, 23, "#a9dce9");
     }
     text(ctx,"Die Optik wählt einen Energiebereich – nicht den Entstehungsprozess.",22,461,29);
     text(ctx,"Auch Bremsstrahlung im Durchlassbereich kann die Probe erreichen.",22,499,28);
@@ -148,5 +165,5 @@
       group.visible=true;
     }};
   }
-  F.XrayTeaching = {spectra, frameBoard, selection};
+  F.XrayTeaching = {spectra, frameBoard, selection, spectrumColors, spectrumAxis, wavelength};
 })(window.FKCVR);

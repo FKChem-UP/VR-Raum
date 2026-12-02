@@ -110,7 +110,9 @@
   // und erzeugt im Lehrmodell auffällig gerade Reflexreihen.
   const scanAxis = [0.27, 1, 0.19];
   const detectorAngles = [20, 35, 50, 65, 0];
-  const scanModes = {rotation: "Dauerrotation", step: "Schrittaufnahme", detector: "Nur Detektor", crystal: "Nur Kristall"};
+  const scanModes = {rotation: "Dauerrotation", step: "Schrittaufnahme", detector: "Nur Detektor", crystal: "Nur Kristall", plate: "Starre Photoplatte"};
+  const detectorSizes = {moving: [5.6, 4.6], plate: [12, 5]};
+  const isRotating = mode => mode === "rotation" || mode === "plate";
   const exposureTime = 4, frameTime = 5;
   // Reproduzierbare Beispielstellungen; im Kristallscan ist auch ein leerer Frame möglich.
   const crystalAngles = {step: [-18.6, 17.3, 17.1, -15.5, -10], crystal: [3, 5, 10, 59, -18.6]};
@@ -133,17 +135,18 @@
   function scanFrame(mode, time) {
     const block = Math.floor(time / frameTime), slot = block % detectorAngles.length;
     const next = (slot + 1) % detectorAngles.length;
-    const progress = Math.max(0, (time % frameTime - exposureTime) / (frameTime - exposureTime));
+    const fixedPlate = mode === "plate";
+    const progress = fixedPlate ? 0 : Math.max(0, (time % frameTime - exposureTime) / (frameTime - exposureTime));
     const mix = (a, b) => a + (b - a) * progress ** 2 * (3 - 2 * progress);
     const crystal = crystalAngles[mode];
-    const detector = mode === "crystal" ? 20 : mix(detectorAngles[slot], detectorAngles[next]);
-    const omega = mode === "rotation" ? crystalAngles.step[0] * Math.PI / 180 + 0.20 * time :
+    const detector = fixedPlate ? 0 : mode === "crystal" ? 20 : mix(detectorAngles[slot], detectorAngles[next]);
+    const omega = isRotating(mode) ? crystalAngles.step[0] * Math.PI / 180 + 0.20 * time :
       (mode === "detector" ? 3 : mix(crystal[slot], crystal[next])) * Math.PI / 180;
     return {block, slot, moving: progress > 0, omega, detector};
   }
   F.XrayDemo = {
     projectDirection, angleGuides, scanFrame, scanModes, reflectionTolerance, distances, exposures, spotStyle,
-    beamstop, stopEntrance, blockedByBeamstop,
+    beamstop, stopEntrance, blockedByBeamstop, detectorSizes,
     activate(hit) {
       const demo = hit.xrayDemo;
       if (!demo || !hit.xrayInfo) return false;
@@ -276,11 +279,12 @@
       this.scanAxis = vec(...scanAxis).normalize();
       this.dummy = new T.Object3D();
 
+      const {alpha, beta, brake} = F.XrayTeaching.spectrumColors;
       this.colors = {
         electron: 0x56d9ff,
-        brems: 0xff9948,
-        other: 0xdc7aff,
-        ka: 0x73ffa3,
+        brems: brake,
+        other: beta,
+        ka: alpha,
         diffraction: 0x76baff
       };
 
@@ -826,9 +830,9 @@
       this.clearInformation();
       this.paused = true;
       // Ein gespeicherter Drehreflex gehört zur Kristalllage bei seinem Auftreffen.
-      if (this.scanMode === "rotation" && Number.isFinite(exposedAt) && exposedAt !== this.time) {
+      if (isRotating(this.scanMode) && Number.isFinite(exposedAt) && exposedAt !== this.time) {
         this.time = exposedAt;
-        this.updateFrame(true);
+        this.updateFrame(true, true);
       }
       this.selectedReflection = point;
       this.reflectionDisplays.forEach(ray => { ray.visible = false; });
@@ -862,8 +866,25 @@
 
     setScanMode: function (mode) {
       if (!Object.hasOwn(scanModes, mode) || mode === this.scanMode) return;
+      const changeSize = (mode === "plate") !== (this.scanMode === "plate");
       this.scanMode = mode;
+      if (changeSize) this.resizeDetector();
       this.restart();
+    },
+
+    resizeDetector: function () {
+      [this.detectorWidth, this.detectorHeight] = detectorSizes[this.scanMode === "plate" ? "plate" : "moving"];
+      const w = this.detectorWidth, h = this.detectorHeight;
+      this.detectorHousing.scale.set(w + 0.18, h + 0.18, 1);
+      this.detectorFace.scale.set(w, h, 1);
+      this.detectorLabels.scale.set(w, h, 1);
+      this.detectorInfo.title = this.scanMode === "plate" ? "Starre Photoplatte" : "Beweglicher Flächendetektor";
+      this.detectorInfo.text = (this.scanMode === "plate"
+        ? "Die große Platte bleibt senkrecht zum Primärstrahl bei 0°. Nur der Kristall rotiert. Die Platte sammelt Reflexe pro Bild; der Beamstop schützt ihr Zentrum. "
+        : "Der Detektor kann seine Winkelstellung ändern. Größerer Abstand: Reflexe liegen weiter auseinander, aber die Fläche erfasst einen kleineren Winkelbereich. ") +
+        "Reflex anklicken: Strahl, Netzebenen und Winkel verfolgen. Erneut klicken zum Abwählen. " +
+        "Helligkeit und Fleckgröße sind schematisch. Die 2θ-Bögen zeigen Winkel, keine Pulverringe.";
+      this.guideAngle = undefined;
     },
 
     nextFrame: function () {
@@ -875,6 +896,7 @@
 
     showZeroAngle: function () {
       if (!this.shown) this.setShown(true);
+      if (this.scanMode === "plate") { this.paused = true; return; }
       if (this.scanMode === "crystal") this.scanMode = "detector";
       this.paused = true;
       this.time = detectorAngles.indexOf(0) * frameTime;
@@ -1087,8 +1109,8 @@
         "Brems- und charakteristische Strahlung",
         "Bremsstrahlung besitzt ein kontinuierliches Spektrum. " +
         "Charakteristische Linien entstehen nach Ionisation " +
-        "innere Schalen. Mo-Kα₁ (L₃ → K) hat 17,48 keV, Mo-Kα₂ (L₂ → K) 17,37 keV. " +
-        "Die Röhre emittiert beide Linien. Ob beide an der Probe ankommen, bestimmt die Optik.",
+        "innerer Schalen. Mo-Kα₁ (L₃ → K) hat 17,48 keV, Mo-Kα₂ (L₂ → K) 17,37 keV und Mo-Kβ₁ (M₃ → K) 19,61 keV. " +
+        "Welche Linien die Probe erreichen, bestimmt die Optik.",
         vec(0.72, 0.55, 1.85),
         [this.impact]
       );
@@ -1316,29 +1338,27 @@
       );
 
       this.detectorRadius = referenceRadius;
-      this.detectorWidth = 2.8;
-      this.detectorHeight = 2.3;
 
       this.detector = new T.Group();
       this.scattering.add(this.detector);
 
-      const housing = this.box(
-        [2.98, 2.48, 0.16],
+      this.detectorHousing = this.box(
+        [1, 1, 0.16],
         vec(0, 0, 0.08),
         this.material(0x536175),
         this.detector
       );
 
-      const face = new T.Mesh(
-        this.trackGeometry(new T.PlaneGeometry(2.8, 2.3)),
+      this.detectorFace = new T.Mesh(
+        this.trackGeometry(new T.PlaneGeometry(1, 1)),
         this.trackMaterial(new T.MeshBasicMaterial({
           color: 0x07111c,
           side: T.DoubleSide
         }))
       );
 
-      face.position.z = -0.012;
-      this.detector.add(face);
+      this.detectorFace.position.z = -0.012;
+      this.detector.add(this.detectorFace);
 
       this.detectorGuides = new T.LineSegments(
         this.trackGeometry(new T.BufferGeometry()),
@@ -1355,7 +1375,7 @@
       this.detectorLabelCanvas = labels;
       this.detectorLabelTexture = texture;
       this.detectorLabels = new T.Mesh(
-        this.trackGeometry(new T.PlaneGeometry(this.detectorWidth, this.detectorHeight)),
+        this.trackGeometry(new T.PlaneGeometry(1, 1)),
         this.trackMaterial(new T.MeshBasicMaterial({map: texture, transparent: true, depthWrite: false, toneMapped: false}))
       );
       // Die beschriftete Detektorvorderseite schaut zum Kristall (lokal −z).
@@ -1367,15 +1387,11 @@
 
       this.detectorInfo = this.addInfo(
         "Beweglicher Flächendetektor",
-        "Reflex anklicken: Strahl, Netzebenen und Winkel verfolgen. Erneut klicken zum Abwählen. " +
-        "Größerer Abstand: Reflexe liegen weiter auseinander, aber die Fläche erfasst einen kleineren Winkelbereich. " +
-        "Helligkeit und Fleckgröße sind schematisch. Belichtungszeit ändert hier nur das Signal, nicht die Abspielzeit. " +
-        "Die Gradangaben bezeichnen den jeweiligen Streuwinkel 2θ. Die Bögen verbinden Orte gleichen 2θ " +
-        "(Schritte von 5°); sie sind keine Pulverringe. " +
-        "Bei einem geneigten Detektor sind diese Bögen keine exakten Kreise.",
+        "",
         vec(0, 0, 0),
-        [housing, face]
+        [this.detectorHousing, this.detectorFace]
       );
+      this.resizeDetector();
 
       const diffractionInfo = this.addInfo(
         "Gebeugte Strahlung",
@@ -1558,16 +1574,19 @@
       ctx.font = "bold 38px Arial";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
+      const aspect = sx / sy;
       for (const {degrees, x, y} of labels) {
         const value = `${degrees}°`;
         const px = canvas.width / 2 - x * sx, py = canvas.height / 2 - y * sy;
         const width = ctx.measureText(value).width + 22;
+        ctx.save(); ctx.translate(px, py); ctx.scale(aspect, 1);
         ctx.fillStyle = "#427298";
-        ctx.fillRect(px - 2, py - 15, 4, 17);
+        ctx.fillRect(-2, -15, 4, 17);
         ctx.fillStyle = "#102738";
-        ctx.fillRect(px - width / 2, py - 68, width, 56);
+        ctx.fillRect(-width / 2, -68, width, 56);
         ctx.fillStyle = "#deefff";
-        ctx.fillText(value, px, py - 39);
+        ctx.fillText(value, 0, -39);
+        ctx.restore();
       }
       this.detectorLabelTexture.needsUpdate = true;
     },
@@ -1597,12 +1616,10 @@
       this.reflections.sort((a, b) => b.visibility - a.visibility);
     },
 
-    projectReflections: function (moving) {
+    projectReflections: function (moving, preserveSpots) {
       const style = spotStyle(this.detectorDistance, this.exposure);
       this.spotMaterial.opacity = style.opacity;
       for (const point of this.reflections) {
-        if (point.direction.z < 0.15) continue;
-
         point.hit = false;
         point.distance = 5;
         point.x = 0;
@@ -1633,7 +1650,7 @@
 
         if (
           point.hit &&
-          !moving &&
+          !moving && !preserveSpots &&
           !this.frameHits.has(point.key)
         ) {
           const spot = new T.Mesh(
@@ -1641,7 +1658,7 @@
           );
 
           spot.position.set(point.x, point.y, -0.028);
-          spot.userData.reflectionPoint = point;
+          spot.userData.reflectionPoint = {key: point.key, g: point.g, direction: point.direction.clone(), distance: point.distance};
           spot.userData.exposedAt = this.time;
           spot.scale.setScalar(style.radius);
           spot.renderOrder = 1;
@@ -1684,14 +1701,14 @@
       });
     },
 
-    updateFrame: function (force) {
+    updateFrame: function (force, preserveSpots = false) {
       const t = this.time;
       const {omega, detector: degrees, block, moving} = scanFrame(this.scanMode, t);
       const changed = force || block !== this.lastFrame || moving !== this.lastMoving;
 
       this.crystal.quaternion.setFromAxisAngle(this.scanAxis, omega);
 
-      if (changed) this.clearSpots();
+      if (changed && !preserveSpots) this.clearSpots();
       this.lastFrame = block;
       this.lastMoving = moving;
 
@@ -1726,10 +1743,10 @@
         .applyAxisAngle(this.axisY, this.alpha)
         .add(this.samplePosition);
 
-      this.localPosition.y += 1.55;
+      this.localPosition.y += this.detectorHeight / 2 + 0.31;
       this.detectorInfo.marker.position.copy(this.localPosition);
 
-      const rotating = this.scanMode === "rotation";
+      const rotating = isRotating(this.scanMode);
       if (moving && this.scanMode !== "detector" && !rotating) {
         this.reflectionParticles.count = 0;
         this.reflectionDisplays.forEach(ray => { ray.visible = false; });
@@ -1741,7 +1758,7 @@
           this.calculateReflections(omega);
           this.reflectionOmega = omega;
         }
-        if (changed || recalculate || moving) this.projectReflections(moving);
+        if (changed || recalculate || moving) this.projectReflections(moving, preserveSpots);
       }
 
       for (let i = 0; i < this.electrons.length; i++) {
@@ -2129,7 +2146,8 @@
         if (!current) return;
         current.nextFrame();
         const frame = scanFrame(current.scanMode, current.time);
-        notify(this, `Frame ${frame.slot + 1} von ${detectorAngles.length} · 2θ: ${frame.detector}° · pausiert`);
+        notify(this, current.scanMode === "plate" ? "Starre Photoplatte · nächstes Bild · pausiert" :
+          `Frame ${frame.slot + 1} von ${detectorAngles.length} · 2θ: ${frame.detector}° · pausiert`);
       });
 
       button(`Winkelraster: ${demo.angleGrid ? "an" : "aus"}`, () => {

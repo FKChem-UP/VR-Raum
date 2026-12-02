@@ -246,7 +246,7 @@ assert.equal(inkOf("Animationsmenü"),"#782a2a");
 assert.equal(inkOf("Abspieltempo"),"#782a2a");
 assert.equal(inkOf("Start"),"#191919");
 delete menu.el.components["fkc-tutorial"];
-F.XrayDemo = {scanModes: {step: "Schrittaufnahme", detector: "Nur Detektor", crystal: "Nur Kristall"},
+F.XrayDemo = {scanModes: {rotation: "Dauerrotation", step: "Schrittaufnahme", detector: "Nur Detektor", crystal: "Nur Kristall", plate: "Starre Photoplatte"},
   distances: [40, 60, 100], exposures: [0.2, 1, 5]};
 for (const [id, component, label] of [["fkc-welcome-experiment", "fkc-welcome-demo", "NaCl-Demo"],
   ["fkc-xray-experiment", "fkc-xray-demo", "Röntgendemo"]]) {
@@ -280,6 +280,10 @@ for (const [id, component, label] of [["fkc-welcome-experiment", "fkc-welcome-de
     press("Detektorzentrum auf 0°"); assert.equal(calls.at(-1), "zero-angle");
     press("i-Markierungen ausblenden"); assert.equal(demo.explanations, false);
     press("Info schließen"); assert.equal(calls.at(-1), "close");
+    press("Photoplatte"); assert.equal(demo.scanMode, "plate");
+    menu.render(null);
+    assert.ok(!menu.buttons.some(b => b.label === "Detektorzentrum auf 0°"));
+    press("Dauerrotation"); assert.equal(demo.scanMode, "rotation");
   }
   assert.ok(menu.buttons.every(b => b.y + b.h <= 900));
   press("‹ Zurück"); assert.equal(menu.page, "model");
