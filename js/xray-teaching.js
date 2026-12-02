@@ -5,7 +5,8 @@
   const T = AFRAME.THREE;
   const gold = 0xffd350;
   const assetDir = "./assets/xray/";
-  const spectrumColors = Object.freeze({alpha: "#73ffa3", beta: "#dc7aff", brake: "#ff9948"});
+  const spectrumColors = Object.freeze({alpha: "#73ffa3", beta: "#ff9ed6", brake: "#ff9948"});
+  const effectiveAlpha = 0.7107;
   const wavelength = energy => 12.39841984 / energy; // E in keV, λ in Å
   const decimal = (value, digits) => value.toFixed(digits).replace(".", ",");
 
@@ -19,11 +20,15 @@
     return {ctx: canvas.getContext("2d"), texture, w, h};
   }
 
-  function board(demo, w, h, width, position) {
+  function board(demo, w, h, width, position, pointer = false) {
     const panel = canvasMap(demo, w, h);
     const mesh = new T.Mesh(demo.trackGeometry(new T.PlaneGeometry(width, width*h/w)),
       demo.trackMaterial(new T.MeshBasicMaterial({map: panel.texture, toneMapped: false})));
     mesh.position.set(...position); demo.model.add(mesh);
+    mesh.userData.fkcTeachingPointer = pointer;
+    if (pointer) demo.addInfo("Mo-Spektren und Graphitoptik",
+      "Grün: Mo-Kα; rosa: Kβ; orange: Bremskontinuum. Die grüne Markierung der x-Achse zeigt die effektive Wellenlänge des Beugungsmodells.",
+      mesh.position.clone().setY(position[1] + width*h/w/2 + 0.24), [mesh]);
     return panel;
   }
 
@@ -33,20 +38,29 @@
   }
 
   // Corresponding wavelengths at the energy ticks, not a second linear axis.
-  function spectrumAxis(ctx, X, base, energies, digits = 0) {
+  function spectrumAxis(ctx, X, base, energies, digits = 0, alphaLines = false) {
     ctx.save();
     ctx.textAlign = "center";
     for (const energy of energies) {
       const x = X(energy);
-      ctx.fillStyle = "#b7ccd8"; ctx.fillRect(x - 1, base, 2, 7);
-      text(ctx, decimal(energy, digits), x, base + 30, 21);
-      text(ctx, energy === 0 ? "∞" : decimal(wavelength(energy), 3), x, base + 57, 21, "#a9dce9");
+      const color = alphaLines ? spectrumColors.alpha : undefined;
+      ctx.fillStyle = color || "#b7ccd8"; ctx.fillRect(x - 1, base, 2, 7);
+      text(ctx, decimal(energy, digits), x, base + 30, 21, color);
+      text(ctx, energy === 0 ? "∞" : decimal(wavelength(energy), 3), x, base + 57, 21, color || "#a9dce9");
     }
     ctx.restore();
   }
 
+  function alphaMarker(ctx, X, base) {
+    const x = X(wavelength(effectiveAlpha)); // hc/λ in keV
+    ctx.save(); ctx.textAlign = "center";
+    ctx.fillStyle = spectrumColors.alpha; ctx.fillRect(x - 2, base - 8, 4, 15);
+    text(ctx, "Kα ≈ 0,7107 Å", x, base + 83, 21, spectrumColors.alpha);
+    ctx.restore();
+  }
+
   function spectra(demo) {
-    const {ctx, texture} = board(demo, 1024, 560, 4.4, [-2.6, 2.6, 2.65]);
+    const {ctx, texture} = board(demo, 1024, 560, 4.4, [-2.6, 2.75, 2.65], true);
     ctx.fillStyle = "#102738"; ctx.fillRect(0, 0, 1024, 560);
     text(ctx, "Was wählt der Graphit-Monochromator aus?", 22, 52, 42);
     for (const after of [false, true]) {
@@ -74,8 +88,9 @@
       text(ctx,"Kα₁/₂",X(17.4)-37,154,22,spectrumColors.alpha);
       if (!after) text(ctx,"Kβ₁",X(19.6)+6,223,22,spectrumColors.beta);
       spectrumAxis(ctx, X, base, [0, 10, 20, 30, 40, 50]);
-      text(ctx, "Energie / keV", x+14, 410, 23);
-      text(ctx, "Wellenlänge / Å", x+202, 410, 23, "#a9dce9");
+      alphaMarker(ctx, X, base);
+      text(ctx, "Energie / keV", x+14, 428, 23);
+      text(ctx, "Wellenlänge / Å", x+202, 428, 23, "#a9dce9");
     }
     text(ctx,"Die Optik wählt einen Energiebereich – nicht den Entstehungsprozess.",22,461,29);
     text(ctx,"Auch Bremsstrahlung im Durchlassbereich kann die Probe erreichen.",22,499,28);
@@ -165,5 +180,5 @@
       group.visible=true;
     }};
   }
-  F.XrayTeaching = {spectra, frameBoard, selection, spectrumColors, spectrumAxis, wavelength};
+  F.XrayTeaching = {spectra, frameBoard, selection, spectrumColors, spectrumAxis, wavelength, alphaMarker, effectiveAlpha};
 })(window.FKCVR);

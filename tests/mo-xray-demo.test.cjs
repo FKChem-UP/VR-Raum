@@ -20,7 +20,7 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/mo-xray-demo.js")
   }}
 });
 
-const {frame, lines, voltage, current, kEdge, intensity, duration, spectrum, activate} = F.MoXray;
+const {frame, lines, braking, voltage, current, kEdge, intensity, duration, spectrum, activate} = F.MoXray;
 assert.equal(voltage, 50);
 assert.equal(current, 1);
 assert.equal(F.RoomBuilder.build({}, {id: "vorlesung-4"}), result);
@@ -46,24 +46,31 @@ for (const mode of Object.keys(lines)) {
   assert.ok(!frame(mode, 1500).vacancy && frame(mode, 1500).photon === 0);
   assert.ok(frame(mode, 2100).vacancy && frame(mode, 2100).eject);
   assert.ok(frame(mode, 4900).vacancy && !frame(mode, 4900).transfer);
-  assert.ok(frame(mode, 5100).transfer && frame(mode, 9400).transfer);
-  assert.equal(frame(mode, 9400).photon, 0);
+  assert.ok(frame(mode, 5100).transfer && frame(mode, 8200).transfer);
+  assert.equal(frame(mode, 8200).photon, 0);
+  assert.ok(frame(mode, 8600).photon > 0);
   assert.ok(!frame(mode, 10000).vacancy && frame(mode, 10000).photon > 0);
   assert.equal(frame(mode, 13000).stage, 3);
   assert.deepEqual(frame(mode, duration), frame(mode, 0));
 }
-for (let t = 0; t < duration; t += 50) {
-  const f = frame("brake", t);
-  assert.ok(!f.vacancy && !f.eject && !f.transfer);
+for (const mode of Object.keys(braking)) {
+  assert.ok(braking[mode].energy < voltage);
+  for (let t = 0; t < duration; t += 50) {
+    const f = frame(mode, t);
+    assert.ok(!f.vacancy && !f.eject && !f.transfer);
+  }
+  assert.ok(frame(mode, 2600).photon > 0);
 }
-assert.ok(frame("brake", 2600).photon > 0);
 assert.ok(frame("brake", 3600).incoming[1] < frame("brake", 2000).incoming[1]);
+assert.ok(frame("brakeSoft", 2000).incoming[1] > frame("brake", 2000).incoming[1]);
+assert.ok(braking.brake.energy > braking.brakeSoft.energy && braking.brake.bend > braking.brakeSoft.bend);
 
 const labels = [];
 const ctx = {fillText(value) { labels.push(value); }};
 for (const method of ["fillRect", "beginPath", "moveTo", "lineTo", "stroke", "strokeRect", "save", "restore"]) ctx[method] = () => {};
 spectrum(ctx, 1024, 604, "beta1");
-for (const label of ["Kβ₁", "∞", "0,248", "0,709", "0,714", "Wellenlänge / Å"]) assert.ok(labels.includes(label), label);
+for (const label of ["Kβ₁", "∞", "0,248", "0,709", "0,714", "Kα ≈ 0,7107 Å", "Wellenlänge / Å"]) assert.ok(labels.includes(label), label);
+spectrum(ctx, 1024, 604, "brakeSoft"); assert.ok(labels.includes("8 keV"));
 
 const mesh = {}, demo = {controls: {w: 960, h: 250, mesh}, paused: false, showInfo: true,
   click: component.click, refresh() {}, renderFrame() {}};
@@ -78,8 +85,9 @@ press("info"); assert.equal(demo.showInfo, false); assert.equal(demo.infoKey, nu
 press("pause"); assert.equal(demo.paused, true);
 press("alpha2"); assert.equal(demo.paused, false); assert.equal(demo.mode, "alpha2");
 press("beta1"); assert.equal(demo.mode, "beta1");
+press("brakeSoft"); assert.equal(demo.mode, "brakeSoft");
 press("auto"); assert.equal(demo.auto, true);
-for (const [mode, next] of [["alpha1", "alpha2"], ["alpha2", "beta1"], ["beta1", "brake"], ["brake", "alpha1"]]) {
+for (const [mode, next] of [["alpha1", "alpha2"], ["alpha2", "beta1"], ["beta1", "brake"], ["brake", "brakeSoft"], ["brakeSoft", "alpha1"]]) {
   component.tick.call({...demo, mode, clock: duration - 10, refresh() { assert.equal(this.mode, next); }}, 0, 30);
 }
 F.Menu = {opened: true}; press("pause"); assert.equal(demo.paused, false);

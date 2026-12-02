@@ -77,6 +77,7 @@ assert.equal(F.HandMenu.readViewerHead(fallback, null, position), true);
 assert.equal(cameraUpdated, true);
 assert.equal(F.HandMenu.readViewerHead({}, null, position), false);
 const ctx = {};
+ctx.measureText = text => ({width: text.length * 12});
 for (const method of ["save","restore","translate","ellipse"]) ctx[method]=()=>{};
 const drawnTexts = [];
 const drawnRectangles = [];
@@ -263,6 +264,8 @@ for (const [id, component, label] of [["fkc-welcome-experiment", "fkc-welcome-de
   menu.model = {id: "room-root", dataset: {}, querySelector: () => null};
   menu.page = "model";
   menu.render(null);
+  const entry = menu.buttons.find(b => b.label === label);
+  assert.ok(entry.w >= 700 && entry.h >= 55, "Breite Demo-Einstiegskachel");
   press(label); menu.render(null);
   press("Start / Weiter"); assert.equal(demo.paused, false); assert.equal(demo.shown, true);
   press("2×"); assert.deepEqual(calls.at(-1), [component, "speed", 2]);
@@ -282,6 +285,8 @@ for (const [id, component, label] of [["fkc-welcome-experiment", "fkc-welcome-de
     press("Info schließen"); assert.equal(calls.at(-1), "close");
     press("Photoplatte"); assert.equal(demo.scanMode, "plate");
     menu.render(null);
+    assert.ok(menu.buttons.find(b => b.label === "Photoplatte").w > 300);
+    assert.ok(drawnTexts.some(entry => entry.text === "(pausiert)"), "Lange Aktion wird auf zwei Zeilen verteilt");
     assert.ok(!menu.buttons.some(b => b.label === "Detektorzentrum auf 0°"));
     press("Dauerrotation"); assert.equal(demo.scanMode, "rotation");
   }

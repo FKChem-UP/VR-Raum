@@ -396,7 +396,7 @@
       // Direkte Buttonreihen statt Untermenüs. Kurze Beschriftung ergänzt Symbole.
       const row = (entries, actionRow = false) => {
         const compactRow = !!structure || locked;
-        const height = actionRow ? 60 : compactRow ? 72 : 87;
+        const height = actionRow ? (this.page === "demo" ? 47 : 55) : compactRow ? 72 : 87;
         const w = (712 - (entries.length - 1) * 12) / entries.length;
         entries.forEach((entry, index) => {
           const x = 28 + index * (w + 12);
@@ -475,7 +475,19 @@
           ctx.textAlign = "center";
           if(entry.heading) ctx.fillText(entry.heading,x+w/2,y+shift+29,w-12);
           const labelY = entry.swatch || entry.kind === "plain" && !entry.heading ? height/2+8 : compactRow ? 63 : 73;
-          ctx.fillText((entry.swatch && selected ? "✓ " : "")+entry.label, x + w / 2, y + shift + labelY, w - 12);
+          const words = entry.label.split(" ");
+          const detail = this.page === "demo" && entry.label.endsWith("(pausiert)");
+          const wrap = entry.kind === "plain" && !entry.heading && this.page !== "settings" &&
+            words.length > 1 && (detail || typeof ctx.measureText === "function" && ctx.measureText(entry.label).width > w - 18);
+          if (wrap) {
+            const split = detail ? words.length - 1 : words.slice(1).reduce((best, _, i) => {
+              const cut = i + 1;
+              const width = n => Math.max(ctx.measureText(words.slice(0,n).join(" ")).width, ctx.measureText(words.slice(n).join(" ")).width);
+              return width(cut) < width(best) ? cut : best;
+            }, 1);
+            ctx.fillText(words.slice(0,split).join(" "), x + w / 2, y + shift + labelY - 13, w - 12);
+            ctx.fillText(words.slice(split).join(" "), x + w / 2, y + shift + labelY + 10, w - 12);
+          } else ctx.fillText((entry.swatch && selected ? "✓ " : "")+entry.label, x + w / 2, y + shift + labelY, w - 12);
           ctx.textAlign = "left";
           if (entry.disabled || locked && !entry.enabled) { ctx.fillStyle="rgba(185,185,185,0.68)"; ctx.fillRect(x,y,w,height+10); }
           else this.buttons.push({x, y, w, h: height + 10, label: entry.label, kind: entry.kind, action: entry.action});
@@ -500,13 +512,13 @@
             demo.playDirection > 0 ? "Richtung: Salzprobe" : "Richtung: Elementarzelle", () => demo.reverseDirection())], true);
           row([tile(`Wiederholen: ${demo.loop ? "an" : "aus"}`, () => { demo.loop = !demo.loop; }, demo.loop)], true);
         } else {
-          text(demo.scanMode === "plate" ? "Photoplatte bei 0° · Kristall rotiert" : demo.scanMode === "rotation" ?
+          text(demo.scanMode === "plate" ? "Photoplatte bei 0° · eine Kristalllage je Bild" : demo.scanMode === "rotation" ?
             "Dauerrotation · Detektor fährt zwischen den Bildern" : "Schrittmodus · während des Frames stehen beide Achsen");
-          row(Object.entries(F.XrayDemo.scanModes).map(([id, label]) =>
-            tile(id === "plate" ? "Photoplatte" : label, () => demo.setScanMode(id), demo.scanMode === id)), true);
+          const modes = Object.entries(F.XrayDemo.scanModes).map(([id, label]) =>
+            tile(id === "plate" ? "Photoplatte" : label, () => demo.setScanMode(id), demo.scanMode === id));
+          row(modes.slice(0, 3), true); row(modes.slice(3), true);
           row([tile("Nächstes Bild (pausiert)", () => demo.nextFrame()),
-            ...(demo.scanMode === "plate" ? [] : [tile("Detektorzentrum auf 0°", () => demo.showZeroAngle())]),
-            tile(demo.shown ? "Demo ausblenden" : "Demo einblenden", () => demo.setShown(!demo.shown))], true);
+            ...(demo.scanMode === "plate" ? [] : [tile("Detektorzentrum auf 0°", () => demo.showZeroAngle())])], true);
           text("Detektorabstand");
           row(F.XrayDemo.distances.map(distance => tile(`${distance} mm`,
             () => demo.setDetectorDistance(distance), demo.detectorDistance === distance)), true);
@@ -514,7 +526,8 @@
           row(F.XrayDemo.exposures.map(seconds => tile(`${String(seconds).replace(".", ",")} s`,
             () => demo.setExposure(seconds), demo.exposure === seconds)), true);
           row([tile(demo.explanations ? "i-Markierungen ausblenden" : "i-Markierungen einblenden",
-            () => demo.setExplanations(!demo.explanations), demo.explanations), tile("Info schließen", () => demo.clearInformation()),
+            () => demo.setExplanations(!demo.explanations), demo.explanations), tile("Info schließen", () => demo.clearInformation())], true);
+          row([tile(demo.shown ? "Demo ausblenden" : "Demo einblenden", () => demo.setShown(!demo.shown)),
             tile(`Winkelraster: ${demo.angleGrid ? "an" : "aus"}`, () => demo.setAngleGrid(!demo.angleGrid), demo.angleGrid)], true);
         }
         if (nacl) row([tile(demo.shown ? "Demo ausblenden" : "Demo einblenden", () => demo.setShown(!demo.shown))], true);
@@ -522,16 +535,11 @@
         return;
       }
       if (availableDemo && !animation && (this.page === "model" || roomDrawing && this.page !== "settings")) {
-        ctx.fillStyle = "#cddff3";
-        ctx.fillRect(540, 73, 200, 34);
-        ctx.fillStyle = textInk;
-        ctx.font = "bold 24px Arial";
-        ctx.fillText(availableDemo.label, 551, 99, 178);
-        this.buttons.push({x: 540, y: 73, w: 200, h: 34, label: availableDemo.label, action: () => {
+        row([tile(availableDemo.label, () => {
           this.demoReturn = this.page;
           this.demo = availableDemo.demo;
           this.page = "demo";
-        }});
+        })], true);
       }
       if(this.page==="analysis" && F.StructureAnalysis?.state){
         const tool=F.StructureAnalysis,state=tool.state;

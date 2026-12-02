@@ -385,7 +385,7 @@
         scaleFactor = Math.max(0.0001, Math.abs(parentScale.x));
       }
 
-      const radius = diameter / (2 * scaleFactor);
+      const radius = (tools.hit?.mesh?.userData?.fkcTeachingPointer ? Math.max(0.004, diameter) : diameter) / (2 * scaleFactor);
 
       line.scale.set(radius, length, radius);
 
@@ -457,6 +457,8 @@
       const mesh = pointer.getObject3D("mesh");
 
       if (mesh) {
+        const teachingHit = hit.mesh?.userData?.fkcTeachingPointer;
+        mesh.scale.setScalar(teachingHit ? 3.5 : 1);
         const menuHit = !!(
           hit.type === "action" &&
           hit.el &&

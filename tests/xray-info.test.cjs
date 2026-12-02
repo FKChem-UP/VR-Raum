@@ -98,8 +98,15 @@ for (const mode of Object.keys(scanModes)) {
 for (let t = 0; t <= 30; t += 0.25) {
   const frame = scanFrame("plate", t);
   assert.equal(frame.detector, 0);
-  assert.equal(frame.moving, false);
-  assert.equal(frame.omega, scanFrame("rotation", t).omega);
+  assert.equal(frame.moving, t % 5 > 4);
+  if (!frame.moving) assert.equal(frame.omega, scanFrame("plate", Math.floor(t / 5) * 5).omega);
+}
+assert.notEqual(scanFrame("plate", 0).omega, scanFrame("plate", 5).omega);
+const {photonCounts} = F.XrayDemo;
+assert.ok(photonCounts.incident.brems > photonCounts.incident.ka + photonCounts.incident.other);
+assert.ok(photonCounts.catcher.brems > photonCounts.catcher.ka && photonCounts.catcher.ka > 0);
+for (const [key, count] of Object.entries(photonCounts.incident)) {
+  assert.equal((photonCounts.catcher[key] || 0) + (photonCounts.sample[key] || 0), count);
 }
 assert.deepEqual(Array.from(detectorSizes.moving), [2 * 2.8, 2 * 2.3]);
 assert.ok(detectorSizes.plate[0] > detectorSizes.moving[0] * 2);
@@ -123,6 +130,11 @@ for (const size of ["moving", "plate"]) {
 assert.equal(projection.spots[0].userData.reflectionPoint.key, wideRay.key);
 assert.notEqual(projection.spots[0].userData.reflectionPoint.direction, wideRay.direction);
 assert.equal(projection.spots[0].userData.exposedAt, 2);
+projection.clearSpots();
+projection.projectReflections(scanFrame("plate", 4.5).moving);
+assert.equal(projection.spots.length, 0, "Während der Drehung zeichnet die leere Platte nichts auf");
+projection.projectReflections(scanFrame("plate", 5).moving);
+assert.equal(projection.spots.length, 1, "In der nächsten Ruhephase nimmt die Platte neu auf");
 assert.equal(Object.keys(scanModes)[0], "rotation");
 const control = {...components["fkc-xray-demo"], shown: true, scanMode: "step", time: 0,
   clearSpots() {}, clearInformation() {}, updateFrame(force) { assert.ok(force); }};
@@ -162,7 +174,7 @@ assert.equal(control.scanMode, "plate");
 control.setScanMode("rotation");
 assert.deepEqual(control.detectorFace.scale.values, [5.6, 4.6, 1]);
 const exposureTime = 2.5;
-Object.assign(demo, {time: 3, scanMode: "plate", updateFrame(force, preserveSpots) {
+Object.assign(demo, {time: 3, scanMode: "rotation", updateFrame(force, preserveSpots) {
   assert.equal(this.time, exposureTime); assert.equal(force, true); assert.equal(preserveSpots, true);
 }});
 demo.toggleReflection(point, exposureTime);

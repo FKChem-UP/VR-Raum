@@ -8,8 +8,10 @@
     if (F.Menu?.opened || F.HandMenu?.opened || F.Tutorial?.active || F.Draw?.mode === "paint") return null;
     const hand = document.getElementById(F.HandMenu.laserHand() + "Hand");
     const tools = hand?.components["fkc-controller"];
-    if (!tools?.source || !tools.line?.visible || tools.hit?.type !== "model" ||
-        !tools.hit.el.modelReady || !scene.contains(tools.hit.el)) return null;
+    const hit = tools?.hit;
+    if (!tools?.source || !tools.line?.visible || !hit || !scene.contains(hit.el)) return null;
+    if (!(hit.type === "model" && hit.el.modelReady) &&
+        !(F.app?.currentId === "vorlesung-5" && hit.mesh?.userData?.fkcTeachingPointer)) return null;
     const {origin, hit: {point}} = tools;
     return [origin.x, origin.y, origin.z, point.x, point.y, point.z];
   }
@@ -378,7 +380,7 @@
           const avatar = F.AvatarModels.build(peer.id, profile);
           const geometry = new T.BufferGeometry();
           geometry.setAttribute("position", new T.BufferAttribute(new Float32Array(6), 3));
-          const material = new T.LineBasicMaterial({color: profile.color || "#31749b"});
+          const material = new T.LineBasicMaterial({color: profile.color || "#31749b", depthWrite: false});
           const beam = new T.Line(geometry, material);
           beam.frustumCulled = false;
           beam.visible = false;
@@ -414,13 +416,17 @@
         const ray = peer.pointing;
         avatar.beam.visible = avatar.dot.visible = Array.isArray(ray) && ray.length === 6 && ray.every(Number.isFinite);
         if (avatar.beam.visible) {
+          const lecture = this.room === "vorlesung-5";
+          avatar.dot.scale.setScalar(lecture ? 2.5 : 1);
+          avatar.dot.material.color.set(lecture ? "#ffe26b" : profile.color || "#31749b");
+          avatar.beam.material.color.set(lecture ? "#ffe26b" : profile.color || "#31749b");
           const position = avatar.beam.geometry.attributes.position;
           position.array.set(ray);
           position.needsUpdate = true;
           avatar.dot.position.set(ray[3], ray[4], ray[5]);
           // Minimal vor der Oberfläche, damit die Kugel nicht darin versinkt.
           this.position.set(ray[0] - ray[3], ray[1] - ray[4], ray[2] - ray[5]).normalize();
-          avatar.dot.position.addScaledVector(this.position, 0.008);
+          avatar.dot.position.addScaledVector(this.position, lecture ? 0.027 : 0.008);
         }
       }
       for (const [id, avatar] of this.avatars) if (!visible.has(id)) {

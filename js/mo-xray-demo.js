@@ -4,19 +4,22 @@
   const T = AFRAME.THREE;
   const voltage = 50, current = 1; // kV / mA; elektrische Röhrenleistung in W = U · I.
   const kEdge = 20.0; // keV, rounded
-  const {spectrumColors, spectrumAxis, wavelength} = F.XrayTeaching;
+  const {spectrumColors, spectrumAxis, wavelength, alphaMarker} = F.XrayTeaching;
   const lines = {
     alpha1: {label: "Kα₁", shell: "L₃ (2p₃/₂)", energy: 17.48, color: spectrumColors.alpha},
     alpha2: {label: "Kα₂", shell: "L₂ (2p₁/₂)", energy: 17.37, color: spectrumColors.alpha},
     beta1: {label: "Kβ₁", shell: "M₃ (3p₃/₂)", energy: 19.61, color: spectrumColors.beta}
   };
-  const continuum = spectrumColors.brake, modes = [...Object.keys(lines), "brake"], duration = 14000;
+  const braking = {brake: {energy: 35, offset: 0.22, bend: 0.74, travel: 0.88, frequency: 52},
+    brakeSoft: {energy: 8, offset: 0.96, bend: 0.29, travel: 1.08, frequency: 21}};
+  const continuum = spectrumColors.brake, modes = [...Object.keys(lines), ...Object.keys(braking)], duration = 14000;
   const info = {
     impact: ["1 · Elektronenstoß", `Bei ${voltage} kV erreichen die Elektronen bis zu ${voltage} keV. Der Röhrenstrom (${current} mA) bestimmt, wie viele Elektronen pro Zeit die Mo-Anode treffen. Ein Stoß mit genügend Energie kann ein 1s-Elektron auslösen (Mo-K-Kante: ca. 20,0 keV). Eine K-Lücke bleibt zurück.`],
     alpha1: ["2 · Kα₁: L₃ → K", "Ein Elektron aus L₃ (2p₃/₂) füllt die K-Lücke (1s). Die Energiedifferenz wird als Röntgenphoton frei: ca. 17,48 keV bzw. 0,709 Å. Kα₁ und Kα₂ sind alternative Wege, nicht zwei Photonen aus derselben K-Lücke."],
     alpha2: ["2 · Kα₂: L₂ → K", "Stattdessen kann ein Elektron aus L₂ (2p₁/₂) die K-Lücke füllen: ca. 17,37 keV bzw. 0,714 Å. Spin-Bahn-Kopplung spaltet das 2p-Niveau. Deshalb liegen die beiden Linien nur etwa 0,11 keV auseinander."],
     beta1: ["2 · Kβ₁: M₃ → K", "Auch ein Elektron aus M₃ (3p₃/₂) kann die K-Lücke füllen. Die größere Energiedifferenz ergibt Mo-Kβ₁: ca. 19,61 keV bzw. 0,632 Å. Die M₃-Lücke bleibt zurück; weitere Kβ-Linien sind hier nicht dargestellt."],
-    brake: ["3 · Bremsstrahlung", "Im elektrischen Feld eines Mo-Kerns ändert das schnelle Elektron Richtung und Geschwindigkeit. Es verliert Energie, die als Röntgenphoton abgegeben werden kann. Unterschiedliche Energieverluste vieler Elektronen ergeben ein Kontinuum; keine K-Lücke ist nötig."],
+    brake: ["Bremsstrahlung · hohe Energie", "Beim kernnahen Vorbeiflug wirkt ein stärkeres elektrisches Feld. Gezeigt ist ein möglicher großer Energieverlust: 35 von 50 keV gehen ins Photon. Keine K-Lücke nötig; der Abstand legt die Photonenenergie nicht eindeutig fest."],
+    brakeSoft: ["Bremsstrahlung · niedrige Energie", "Weiter vom Kern entfernt ist die Ablenkung hier schwächer. Gezeigt ist ein möglicher kleiner Energieverlust: 8 von 50 keV. Die zusätzlichen Schalen dienen nur als Orientierung; der Prozess ist kein Schalenübergang."],
     spectrum: ["4 · Spektrum der Mo-Anode", `Das Kontinuum endet bei Eₘₐₓ = eU (hier ${voltage} keV). Der Strom beeinflusst die Intensität, nicht die Grenzenergie. Rechts ist das Kα₁/Kα₂-Dublett vergrößert. Wellenlänge und Energie hängen über λ = hc/E zusammen. Intensitäten und Linienbreiten sind schematisch.`]
   };
   const clamp = t => Math.max(0, Math.min(1, t));
@@ -25,14 +28,14 @@
   const outer = {alpha1: [0.37, 0.37, 0.04], alpha2: [0.39, -0.22, 0.16], beta1: [-0.50, 0.54, 0.32]};
 
   function frame(mode, elapsed) {
-    const t = (elapsed % duration) / 1000, brake = mode === "brake";
+    const t = (elapsed % duration) / 1000, brake = braking[mode];
     const approach = clamp(t / 2) ** 1.65;
     const exit = clamp((t - 2) / (brake ? 2.1 : 1.4));
-    const fillStart = 5, fillEnd = 9.5;
+    const fillStart = 5, fillEnd = 8.3;
     const fill = clamp((t - fillStart) / (fillEnd - fillStart)), emission = brake ? 2.12 : fillEnd;
     const x = mix(-1.13, brake ? -0.05 : k[0], approach);
-    const incoming = t < 2 ? [x, brake ? 0.22 : k[1], k[2]] : brake
-      ? [-0.05 + 0.88 * exit, 0.22 - 0.74 * exit ** 2, 0.08 + 0.22 * exit ** 2]
+    const incoming = t < 2 ? [x, brake?.offset ?? k[1], k[2]] : brake
+      ? [-0.05 + brake.travel * exit, brake.offset - brake.bend * exit ** 2, 0.08 + brake.bend * 0.30 * exit ** 2]
       : [k[0] + 0.92 * exit, k[1] - 0.48 * exit, k[2] + 0.13 * exit];
     return {incoming, incomingVisible: t < (brake ? 4.1 : 3.4),
       vacancy: !brake && t >= 2 && t < fillEnd, eject: !brake && t >= 2 && t < 3.45,
@@ -53,20 +56,26 @@
     };
     text(`Mo-Röntgenspektrum · ${voltage} kV / ${current} mA`, 28, 44, 34);
     text("Relative Intensität", 55, 90, 24);
-    const left = 64, right = 610, base = 433, top = 110;
+    const left = 64, right = 610, base = 411, top = 110;
     const x = e => mix(left, right, e / voltage);
     ctx.strokeStyle = "#ccdbe6"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left, base); ctx.lineTo(right, base); ctx.stroke();
     spectrumAxis(ctx, x, base, [0, 10, 20, 30, 40, 50]);
+    alphaMarker(ctx, x, base);
     text("Energie / keV", 99, 525, 23);
     text("Wellenlänge / Å", 307, 525, 23, "#a9dce9");
-    ctx.strokeStyle = continuum; ctx.lineWidth = mode === "brake" ? 7 : 4;
+    ctx.strokeStyle = continuum; ctx.lineWidth = braking[mode] ? 7 : 4;
     ctx.beginPath();
     for (let i = 0; i <= 140; i++) {
       const e = voltage * i / 140, y = base - 330 * intensity(e);
       if (i === 0) ctx.moveTo(x(e), y); else ctx.lineTo(x(e), y);
     }
     ctx.stroke(); text("Bremsstrahlung", 92, 346, 23, continuum);
+    if (braking[mode]) {
+      const e = braking[mode].energy, y = base - 330 * intensity(e);
+      ctx.fillStyle = continuum; ctx.fillRect(x(e) - 4, y - 8, 8, 16);
+      text(`${e} keV`, x(e) + 8, y - 14, 22, continuum);
+    }
     for (const [key, e, peak, label, offset] of [["alpha", 17.43, 166, "Kα", -46], ["beta1", lines.beta1.energy, 246, "Kβ₁", 12]]) {
       const color = key === "alpha" ? spectrumColors.alpha : lines.beta1.color;
       ctx.strokeStyle = color; ctx.lineWidth = mode.startsWith(key) ? 7 : 4;
@@ -83,7 +92,7 @@
       ctx.fillStyle = line.color; ctx.fillRect(px - (mode === key ? 5 : 2), py, mode === key ? 10 : 4, 383 - py);
       text(line.label, px - 17, py - 12, 29, line.color);
     }
-    spectrumAxis(ctx, dx, 383, [lines.alpha2.energy, lines.alpha1.energy], 2);
+    spectrumAxis(ctx, dx, 383, [lines.alpha2.energy, lines.alpha1.energy], 2, true);
     text("keV", 946, 413, 21); text("Å", 946, 440, 21, "#a9dce9");
     text(`Kβ₁: 19,61 keV · ${wavelength(lines.beta1.energy).toFixed(3).replace(".", ",")} Å`, 663, 496, 22, lines.beta1.color);
     text("Schematisch · ungefiltert · weitere Kβ-Linien nicht gezeigt", 28, 573, 23);
@@ -111,6 +120,12 @@
           keep(new T.MeshBasicMaterial({color, transparent: true, opacity: 0.65, depthWrite: false})));
         ring.rotation.y = tilt; this.model.add(ring);
       }
+      this.outerShells = new T.Group(); this.model.add(this.outerShells);
+      for (const radius of [0.88, 1.04]) {
+        const ring = new T.Mesh(keep(new T.TorusGeometry(radius, 0.007, 6, 72)),
+          keep(new T.MeshBasicMaterial({color: "#a9dce9", transparent: true, opacity: 0.38, depthWrite: false})));
+        this.outerShells.add(ring);
+      }
       this.kElectron = dot("#87b6e0", 0.045, k);
       dot("#87b6e0", 0.041, [0.23, -0.08, -0.06]);
       this.hole = new T.Mesh(keep(new T.TorusGeometry(0.047, 0.009, 8, 24)),
@@ -120,7 +135,7 @@
       this.projectile = dot("#ffe26b", 0.06, [-1.13, 0.04, 0.08]);
       this.ejected = dot("#87b6e0", 0.045, k);
       // Real geometry keeps the wave thick in WebGL/XR, unlike LineBasicMaterial.linewidth.
-      const segment = keep(new T.CylinderGeometry(0.019, 0.019, 1, 8));
+      const segment = keep(new T.CylinderGeometry(0.011, 0.011, 1, 8));
       this.wave = new T.InstancedMesh(segment, keep(new T.MeshBasicMaterial({color: spectrumColors.alpha, toneMapped: false})), 40);
       this.wave.instanceMatrix.setUsage(T.DynamicDrawUsage);
       this.wavePart = new T.Object3D();
@@ -128,11 +143,11 @@
       this.waveDirection = new T.Vector3(); this.waveAxis = new T.Vector3(0, 1, 0);
       this.wave.frustumCulled = false; this.model.add(this.wave);
 
-      this.board = this.panel(1024, 604, 1.82, 1.074, [1.23, 0.28, -0.08]);
+      this.board = this.panel(1024, 604, 1.82, 1.074, [1.23, 0.28, -0.08], true);
       this.heading = this.panel(1280, 150, 3.88, 0.455, [0.15, 1.15, -0.10]);
       this.status = this.panel(950, 104, 2.28, 0.25, [-0.85, -0.33, 0.2]);
       this.controls = this.panel(960, 250, 2.30, 0.60, [-0.85, -0.79, 0.20], true);
-      this.explanation = this.panel(840, 370, 1.82, 0.80, [1.23, -0.70, -0.08]);
+      this.explanation = this.panel(840, 370, 1.82, 0.80, [1.23, -0.70, -0.08], true);
       this.paint(this.heading, "Wie entsteht Mo-Röntgenstrahlung?", [`${voltage} kV · ${current} mA · ${voltage * current} W elektrisch · Atommodell und Zeiten schematisch`], "#102738");
       for (const [label, x, y, color] of [["K (1s)", -1.24, 0.29, "#87b6e0"], ["L₃", -0.46, 0.62, lines.alpha1.color],
         ["L₂", -0.35, -0.14, lines.alpha2.color], ["M₃", -1.55, 0.67, lines.beta1.color], ["Mo-Kern", -0.89, -0.12, "#dec7ff"]]) {
@@ -154,6 +169,7 @@
       [texture, geometry, material].forEach(resource => this.resources.add(resource));
       const mesh = new T.Mesh(geometry, material); mesh.position.set(...position);
       if (!interactive) mesh.raycast = () => {};
+      else mesh.userData.fkcTeachingPointer = true;
       this.group.add(mesh);
       return {ctx: canvas.getContext("2d"), texture, mesh, w, h};
     },
@@ -185,16 +201,21 @@
       const buttons = [
         ["auto", "Auto", this.auto], ["alpha1", "Kα₁", !this.auto && this.mode === "alpha1"],
         ["alpha2", "Kα₂", !this.auto && this.mode === "alpha2"], ["beta1", "Kβ₁", !this.auto && this.mode === "beta1"],
-        ["brake", "Bremse", !this.auto && this.mode === "brake"], ["pause", this.paused ? "Weiter" : "Pause", this.paused],
+        ["brake", "Bremse hoch", !this.auto && this.mode === "brake"], ["brakeSoft", "Bremse niedrig", !this.auto && this.mode === "brakeSoft"],
+        ["pause", this.paused ? "Weiter" : "Pause", this.paused],
         ["info", this.showInfo ? "Info aus" : "Info an", this.showInfo]
       ];
-      if (this.showInfo) buttons.push(["impact", "i Stoß"], ["info-alpha1", "i Kα₁"], ["info-alpha2", "i Kα₂"], ["info-beta1", "i Kβ₁"], ["info-brake", "i Bremse"], ["spectrum", "i Spektrum"]);
+      if (this.showInfo) buttons.push(["impact", "i Stoß"], ["info-alpha1", "i Kα₁"], ["info-alpha2", "i Kα₂"], ["info-beta1", "i Kβ₁"], ["info-brake", "i Bremse hoch"], ["info-brakeSoft", "i Bremse niedrig"], ["spectrum", "i Spektrum"]);
       this.buttons = buttons.map(([id, label, on], i) => {
-        const x = 8 + 136 * (i % 7), y = i < 7 ? 16 : 132;
+        const x = 8 + 119 * (i % 8), y = i < 8 ? 16 : 132;
         ctx.fillStyle = on || id === this.infoKey || id === `info-${this.infoKey}` ? "#34697c" : "#224254";
-        ctx.fillRect(x, y, 128, 100);
+        ctx.fillRect(x, y, 111, 100);
         ctx.fillStyle = "#f0f7fb"; ctx.font = "bold 27px Arial";
-        ctx.fillText(label, x + 8, y + 61, 112);
+        if (label.startsWith("Bremse ") || label.startsWith("i Bremse ")) {
+          const lastSpace = label.lastIndexOf(" ");
+          ctx.fillText(label.slice(0, lastSpace), x + 8, y + 41, 95);
+          ctx.fillText(label.slice(lastSpace + 1), x + 8, y + 75, 95);
+        } else ctx.fillText(label, x + 8, y + 61, 95);
         return {id, x, y};
       });
       texture.needsUpdate = true;
@@ -208,7 +229,7 @@
     click(uv) {
       if (!uv) return;
       const x = uv.x * this.controls.w, y = (1 - uv.y) * this.controls.h;
-      const button = this.buttons.find(b => x >= b.x && x <= b.x + 128 && y >= b.y && y <= b.y + 100);
+      const button = this.buttons.find(b => x >= b.x && x <= b.x + 111 && y >= b.y && y <= b.y + 100);
       if (!button) return;
       const id = button.id;
       if (id === "pause") this.paused = !this.paused;
@@ -227,6 +248,8 @@
 
     renderFrame() {
       const s = frame(this.mode, this.clock), line = lines[this.mode];
+      const brake = braking[this.mode];
+      this.outerShells.visible = this.mode === "brakeSoft" && s.incomingVisible;
       this.projectile.position.set(...s.incoming); this.projectile.visible = s.incomingVisible;
       this.kElectron.visible = !s.vacancy; this.hole.visible = s.vacancy;
       this.ejected.visible = s.eject;
@@ -241,11 +264,12 @@
       if (this.wave.visible) {
         this.wave.material.color.set(line?.color || continuum);
         const {waveStart: a, waveEnd: b, waveDirection: direction, wavePart: part} = this;
-        a.set(line ? k[0] : -0.05, line ? k[1] : 0.22, k[2]);
+        const ox = line ? k[0] : -0.05, oy = brake?.offset ?? k[1];
+        const frequency = brake?.frequency ?? 38;
+        a.set(ox, oy, k[2]);
         for (let i = 1; i <= this.wave.count; i++) {
           const u = i / this.wave.count, d = 1.10 * s.photon * u;
-          b.set((line ? k[0] : -0.05) + d,
-            (line ? k[1] : 0.22) + 0.46 * d + 0.065 * Math.sin(38 * d - 9 * s.photon) * Math.sin(Math.PI * u), k[2] + 0.28 * d);
+          b.set(ox + d, oy + (brake ? -0.16 : 0.46) * d + 0.065 * Math.sin(frequency * d - 9 * s.photon) * Math.sin(Math.PI * u), k[2] + 0.28 * d);
           direction.subVectors(b, a);
           part.scale.set(1, direction.length() + 0.009, 1);
           part.quaternion.setFromUnitVectors(this.waveAxis, direction.normalize());
@@ -255,7 +279,8 @@
         this.wave.instanceMatrix.needsUpdate = true;
       }
       const photonStatus = line ? `${line.label} · Photon mit ${String(line.energy).replace(".", ",")} keV` : "";
-      const step = ["Anflug · gelb: schnelles Elektron", "Stoß · K-Elektron wird herausgelöst", `${line?.shell || ""} → K · Elektron füllt die Lücke`, photonStatus, "Ablenkung am Kern · Bremsphoton entsteht"][s.stage];
+      const step = ["Anflug · gelb: schnelles Elektron", "Stoß · K-Elektron wird herausgelöst", `${line?.shell || ""} → K · Elektron füllt die Lücke`, photonStatus,
+        `Bremsphoton · Beispiel: ${brake?.energy} keV`][s.stage];
       if (step !== this.lastStep) {
         this.paint(this.status, step, [], "#16394d"); this.lastStep = step;
       }
@@ -278,7 +303,7 @@
     }
   });
 
-  F.MoXray = {frame, lines, voltage, current, kEdge, intensity, duration, spectrum, activate(hit) {
+  F.MoXray = {frame, lines, braking, voltage, current, kEdge, intensity, duration, spectrum, activate(hit) {
     const demo = hit.el?.components?.["fkc-mo-xray"];
     if (!demo) return false;
     if (hit.mesh === demo.controls.mesh && !F.Menu?.opened && !F.HandMenu?.opened) demo.click(hit.uv);
@@ -289,7 +314,7 @@
   F.RoomBuilder.build = function (parent, config, rooms) {
     const result = buildRoom.call(this, parent, config, rooms);
     if (config.id === "vorlesung-5") {
-      const station = F.create("a-entity", {id: "fkc-mo-xray-station", class: "vr-action", position: "4.15 1.5 -2.8", rotation: "0 -15 0"}, parent);
+      const station = F.create("a-entity", {id: "fkc-mo-xray-station", class: "vr-action", position: "3.65 1.55 1.65", rotation: "0 -114 0"}, parent);
       station.setAttribute("fkc-mo-xray", "");
     }
     return result;

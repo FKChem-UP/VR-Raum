@@ -112,7 +112,9 @@
   const detectorAngles = [20, 35, 50, 65, 0];
   const scanModes = {rotation: "Dauerrotation", step: "Schrittaufnahme", detector: "Nur Detektor", crystal: "Nur Kristall", plate: "Starre Photoplatte"};
   const detectorSizes = {moving: [5.6, 4.6], plate: [12, 5]};
-  const isRotating = mode => mode === "rotation" || mode === "plate";
+  const isRotating = mode => mode === "rotation";
+  const photonCounts = {incident: {brems: 28, ka: 10, other: 5}, catcher: {brems: 25, ka: 3, other: 5}, sample: {brems: 3, ka: 7}};
+  const apparatus = {position: {x: -3.6, y: 1.5, z: -2.4}, yaw: 106, scale: 0.55};
   const exposureTime = 4, frameTime = 5;
   // Reproduzierbare Beispielstellungen; im Kristallscan ist auch ein leerer Frame möglich.
   const crystalAngles = {step: [-18.6, 17.3, 17.1, -15.5, -10], crystal: [3, 5, 10, 59, -18.6]};
@@ -136,9 +138,9 @@
     const block = Math.floor(time / frameTime), slot = block % detectorAngles.length;
     const next = (slot + 1) % detectorAngles.length;
     const fixedPlate = mode === "plate";
-    const progress = fixedPlate ? 0 : Math.max(0, (time % frameTime - exposureTime) / (frameTime - exposureTime));
+    const progress = Math.max(0, (time % frameTime - exposureTime) / (frameTime - exposureTime));
     const mix = (a, b) => a + (b - a) * progress ** 2 * (3 - 2 * progress);
-    const crystal = crystalAngles[mode];
+    const crystal = crystalAngles[fixedPlate ? "crystal" : mode];
     const detector = fixedPlate ? 0 : mode === "crystal" ? 20 : mix(detectorAngles[slot], detectorAngles[next]);
     const omega = isRotating(mode) ? crystalAngles.step[0] * Math.PI / 180 + 0.20 * time :
       (mode === "detector" ? 3 : mix(crystal[slot], crystal[next])) * Math.PI / 180;
@@ -146,7 +148,7 @@
   }
   F.XrayDemo = {
     projectDirection, angleGuides, scanFrame, scanModes, reflectionTolerance, distances, exposures, spotStyle,
-    beamstop, stopEntrance, blockedByBeamstop, detectorSizes,
+    beamstop, stopEntrance, blockedByBeamstop, detectorSizes, photonCounts, apparatus,
     activate(hit) {
       const demo = hit.xrayDemo;
       if (!demo || !hit.xrayInfo) return false;
@@ -880,7 +882,7 @@
       this.detectorLabels.scale.set(w, h, 1);
       this.detectorInfo.title = this.scanMode === "plate" ? "Starre Photoplatte" : "Beweglicher Flächendetektor";
       this.detectorInfo.text = (this.scanMode === "plate"
-        ? "Die große Platte bleibt senkrecht zum Primärstrahl bei 0°. Nur der Kristall rotiert. Die Platte sammelt Reflexe pro Bild; der Beamstop schützt ihr Zentrum. "
+        ? "Die Platte bleibt bei 0°. Pro Bild wird genau eine ruhende Kristallstellung belichtet. Vor dem Weiterdrehen wird das Bild gelöscht. Der Beamstop schützt das Zentrum. "
         : "Der Detektor kann seine Winkelstellung ändern. Größerer Abstand: Reflexe liegen weiter auseinander, aber die Fläche erfasst einen kleineren Winkelbereich. ") +
         "Reflex anklicken: Strahl, Netzebenen und Winkel verfolgen. Erneut klicken zum Abwählen. " +
         "Helligkeit und Fleckgröße sind schematisch. Die 2θ-Bögen zeigen Winkel, keine Pulverringe.";
@@ -923,7 +925,7 @@
       this.rebuildExposure();
     },
 
-    addStream: function (start, end, color, count, rate) {
+    addStream: function (start, end, color, count, rate, phase = 0, spread = 0) {
       const mesh = new T.InstancedMesh(
         this.particleGeometry, this.basic(color), count
       );
@@ -937,12 +939,12 @@
         start: start.clone(),
         end: end.clone(),
         count,
-        rate
+        rate, phase, spread
       });
     },
 
     buildTube: function () {
-      const tube = this.box(
+      const face = this.addInfo(
         [6.5, 2.5, 2.5],
         vec(-2.5, 0, 0),
         this.material(0x9bc8ed, {
@@ -1140,7 +1142,7 @@
       const graphiteD = 0.3354;
       const theta = Math.asin(lambdaNm / (2 * graphiteD));
 
-      this.alpha = 2 * theta;
+      this.alpha = -2 * theta; // Abzweig zur Innenseite der Lehrfläche.
       this.mono = vec(0, 0, 3);
 
       this.beamDirection = vec(
@@ -1153,7 +1155,8 @@
         this.material(0x596576)
       );
 
-      graphite.rotation.y = theta;
+      graphite.rotation.y = -theta;
+      this.line(this.target, this.mono, 0xffb778, this.model, 0.40);
 
       this.addInfo(
         "Graphit-Monochromator",
@@ -1165,9 +1168,10 @@
         [graphite]
       );
 
+      const catcherZ = 5.2;
       const catcher = this.box(
         [0.45, 0.85, 0.22],
-        vec(0, 0, 6.3),
+        vec(0, 0, catcherZ),
         this.material(0x705046)
       );
 
@@ -1176,25 +1180,26 @@
         "Der Strahlfänger absorbiert geradlinig weiterlaufende " +
         "Strahlung, die vom Monochromator nicht in die gezeigte " +
         "Messrichtung ausgewählt wurde.",
-        vec(-0.55, 0.6, 6.3),
+        vec(-0.55, 0.6, catcherZ),
         [catcher]
       );
 
-      this.addStream(
-        this.target, this.mono, this.colors.brems, 14, 0.6
-      );
-      this.addStream(
-        this.target, this.mono, this.colors.other, 14, 0.6
-      );
-      this.addStream(
-        this.target, this.mono, this.colors.ka, 14, 0.6
-      );
-      this.addStream(
-        this.mono, vec(0, 0, 6.15), this.colors.brems, 11, 0.6
-      );
-      this.addStream(
-        this.mono, vec(0, 0, 6.15), this.colors.other, 11, 0.6
-      );
+      const addPhotons = (start, end, counts, spread = 0.18) => Object.entries(counts).forEach(([key, count], index) =>
+        this.addStream(start, end, this.colors[key], count, 0.6, index * 0.31, (index - 1) * spread));
+      addPhotons(this.target, this.mono, photonCounts.incident);
+      addPhotons(this.mono, vec(0, 0, catcherZ - 0.11), photonCounts.catcher);
+      const canvas = document.createElement("canvas");
+      canvas.width = 256; canvas.height = 72;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#102738"; ctx.fillRect(0, 0, 256, 72);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 49px Arial"; ctx.textAlign = "center";
+      ctx.fillText("Photonen", 128, 53);
+      const texture = new T.CanvasTexture(canvas); this.textures.add(texture);
+      const material = this.trackMaterial(new T.SpriteMaterial({map: texture, depthWrite: false, toneMapped: false}));
+      this.photonLabels = [0.20, 0.62].map((phase, index) => {
+        const label = new T.Sprite(material); label.scale.set(0.84, 0.24, 1);
+        label.raycast = () => {}; this.model.add(label); return {label, phase, index};
+      });
 
       const collimatorCenter = this.mono.clone()
         .addScaledVector(this.beamDirection, 1.65);
@@ -1233,12 +1238,10 @@
       );
 
       this.samplePosition = this.mono.clone()
-        .addScaledVector(this.beamDirection, 4);
+        .addScaledVector(this.beamDirection, 4.4);
 
-      this.addStream(
-        this.mono, this.samplePosition, this.colors.ka, 28, 0.6
-      );
-      this.addStream(this.mono, this.samplePosition, this.colors.brems, 3, 0.57);
+      this.line(this.mono, this.samplePosition, this.colors.ka, this.model, 0.5);
+      addPhotons(this.mono, this.samplePosition, photonCounts.sample, 0.05);
     },
 
     buildScattering: function () {
@@ -1294,7 +1297,7 @@
         "Rotierender Einkristall",
         "Die Kristallorientierung bestimmt die Beugungsrichtungen. Im Detektorscan bleibt sie fest. " +
         "Bei der Dauerrotation dreht sich der Kristall auch während der Belichtung; der Detektor wechselt zwischen den Bildern die Stellung. " +
-        "Bei Schrittaufnahme und Kristallscan ändert sich die Kristalllage nur zwischen den Bildern.",
+        "Bei Schrittaufnahme, Kristallscan und Photoplatte ändert sich die Kristalllage nur zwischen den Bildern.",
         this.samplePosition.clone().add(vec(-0.55, 0.65, 0)),
         [this.crystal, sampleSupport]
       );
@@ -1548,9 +1551,9 @@
       this.addInfo(
         "Farblegende",
         "Türkis: Elektronen. Orange: Bremsstrahlung. " +
-        "Violett: andere charakteristische Linien. " +
+        "Rosa: Kβ und andere charakteristische Linien. " +
         "Grün: Mo-Kα₁ und Mo-Kα₂ gemeinsam dargestellt. Blau: gebeugte Strahlung. " +
-        "Die Farben stellen keine sichtbaren Strahlungsfarben dar.",
+        "Die Anzahlen sind qualitativ gewählt, keine gemessenen Intensitäten. Die Farben dienen nur der Veranschaulichung.",
         vec(-2.8, -0.25, 8.7),
         []
       );
@@ -1782,17 +1785,24 @@
 
       for (const stream of this.streams) {
         for (let i = 0; i < stream.count; i++) {
-          const s = (t * stream.rate + i / stream.count) % 1;
+          const s = (t * stream.rate + i / stream.count + stream.phase) % 1;
 
           this.dummy.position.lerpVectors(
             stream.start, stream.end, s
           );
+          this.dummy.position.y += stream.spread * Math.sin(Math.PI * s);
 
           this.dummy.updateMatrix();
           stream.mesh.setMatrixAt(i, this.dummy.matrix);
         }
 
         stream.mesh.instanceMatrix.needsUpdate = true;
+      }
+
+      for (const {label, phase, index} of this.photonLabels) {
+        const s = (t * 0.6 + phase) % 1;
+        label.position.lerpVectors(this.target, this.mono, s);
+        label.position.y += 0.22 + index * 0.22;
       }
 
       this.impact.scale.setScalar(
@@ -1929,6 +1939,11 @@
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.012;
     group.add(floor);
+    const viewpoint = new T.Mesh(new T.RingGeometry(0.30, 0.34, 40),
+      new T.MeshBasicMaterial({color: 0xffd36c, side: T.DoubleSide}));
+    viewpoint.rotation.x = -Math.PI / 2;
+    viewpoint.position.y = 0.016;
+    group.add(viewpoint);
 
     const borderMaterial = new T.MeshStandardMaterial({
       color: "#c5a052",
@@ -1965,8 +1980,9 @@
 
     const demo = F.create("a-entity", {
       id: "fkc-xray-experiment",
-      position: {x: -0.33, y: 1.4, z: -3.025},
-      scale: {x: 0.55, y: 0.55, z: 0.55}
+      position: apparatus.position,
+      rotation: {x: 0, y: apparatus.yaw, z: 0},
+      scale: {x: apparatus.scale, y: apparatus.scale, z: apparatus.scale}
     }, parent);
 
     demo.setAttribute(
@@ -2146,7 +2162,7 @@
         if (!current) return;
         current.nextFrame();
         const frame = scanFrame(current.scanMode, current.time);
-        notify(this, current.scanMode === "plate" ? "Starre Photoplatte · nächstes Bild · pausiert" :
+        notify(this, current.scanMode === "plate" ? "Photoplatte · neue Kristallstellung · pausiert" :
           `Frame ${frame.slot + 1} von ${detectorAngles.length} · 2θ: ${frame.detector}° · pausiert`);
       });
 
