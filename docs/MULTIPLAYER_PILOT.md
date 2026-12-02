@@ -36,3 +36,10 @@ Der Dienst selbst spricht HTTP; der Hosting-Proxy muss öffentlich **HTTPS** anb
 ## Nächste Etappen
 
 Nutzerbestätigt auf Pico vor Einführung des Zugangscodes: Beitritt, gemeinsames Zeigen, gedrehte Modelle sowie geteilte Labels und Messungen. Zugangscode, gemeinsames Zeichnen, Ansichtswechsel und Betrieb mit größeren Gruppen bzw. über eduroam separat praktisch prüfen. Sinnvolle spätere Pakete: gemeinsamer Modellreset und bei Bedarf getrennte Gruppensitzungen.
+
+## Wöchentlicher Lehrbetrieb und Render Free
+
+- Für höchstens eine Multiplayer-Sitzung pro Woche ist Free die aktuelle Empfehlung. Render lässt den Dienst nach etwa 15 Minuten ohne Anfragen schlafen. Ein neuer HTTPS-Aufruf weckt ihn automatisch; der Start dauert laut Render ungefähr eine Minute. Die Anwendung wartet beim Beitritt maximal 70 Sekunden und verbindet früher, sobald der Server antwortet. Bei Zeitüberschreitung erneut versuchen.
+- Einmal für die ganze Gruppe 1–2 Minuten vor dem Termin `/health` aufrufen und auf `{"ok":true}` warten. Das ist eine Erreichbarkeitsprüfung, kein Nachweis für den aktuellen Code oder einen erfolgreichen Beitritt. Aktive VR-Präsenzanfragen verhindern normalerweise das Einschlafen. Neustarts beenden die flüchtigen Sitzungen, nicht die im Dashboard gespeicherte Konfiguration.
+- Schlafend heißt nicht abgeschaltet: Die nächste Anfrage kann den Dienst wieder starten. Wenn der Dienst absichtlich nicht erreichbar sein soll, muss er im Dashboard ausgesetzt werden, nicht nur im Leerlauf bleiben. Für den Einzelmodus ist der Dienst nicht nötig.
+- **ZIM-Kontext:** Es läuft kein Node.js-Server in eduroam, nur ausgehendes HTTPS zu externem Hosting. WLAN-Client-Isolation ist deshalb kein direkter Hinderungsgrund. Ein erfolgreicher Test ist keine institutionelle Freigabe; bei regelmäßigem Einsatz die Anforderungen für externes Hosting und Sitzungsdaten ggf. über ein neues Ticket bzw. mit der Datenschutzstelle klären.
