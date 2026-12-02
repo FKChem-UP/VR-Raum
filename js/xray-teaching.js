@@ -6,6 +6,7 @@
   const gold = 0xffd350;
   const assetDir = "./assets/xray/";
   const spectrumColors = Object.freeze({alpha: "#73ffa3", beta: "#ff9ed6", brake: "#ff9948"});
+  const electronColor = "#56d9ff";
   const effectiveAlpha = 0.7107;
   const wavelength = energy => 12.39841984 / energy; // E in keV, λ in Å
   const decimal = (value, digits) => value.toFixed(digits).replace(".", ",");
@@ -20,11 +21,11 @@
     return {ctx: canvas.getContext("2d"), texture, w, h};
   }
 
-  function board(demo, w, h, width, position, pointer = false) {
+  function board(demo, w, h, width, position, pointer = false, yaw = 0) {
     const panel = canvasMap(demo, w, h);
     const mesh = new T.Mesh(demo.trackGeometry(new T.PlaneGeometry(width, width*h/w)),
       demo.trackMaterial(new T.MeshBasicMaterial({map: panel.texture, toneMapped: false})));
-    mesh.position.set(...position); demo.model.add(mesh);
+    mesh.position.set(...position); mesh.rotation.y = yaw; demo.model.add(mesh);
     mesh.userData.fkcTeachingPointer = pointer;
     if (pointer) demo.addInfo("Mo-Spektren und Graphitoptik",
       "Grün: Mo-Kα; rosa: Kβ; orange: Bremskontinuum. Die grüne Markierung der x-Achse zeigt die effektive Wellenlänge des Beugungsmodells.",
@@ -60,7 +61,11 @@
   }
 
   function spectra(demo) {
-    const {ctx, texture} = board(demo, 1024, 560, 4.4, [-2.6, 2.75, 2.65], true);
+    // Behind the collimator from the central teaching position, off the beam path.
+    const shift = new T.Vector3(0, 0, -2.8).applyAxisAngle(demo.axisY, -demo.el.object3D.rotation.y);
+    const position = demo.mono.clone().addScaledVector(demo.beamDirection, 1.65).add(shift);
+    position.y = 0.25;
+    const {ctx, texture} = board(demo, 1024, 560, 4.4, position.toArray(), true, -demo.el.object3D.rotation.y);
     ctx.fillStyle = "#102738"; ctx.fillRect(0, 0, 1024, 560);
     text(ctx, "Was wählt der Graphit-Monochromator aus?", 22, 52, 42);
     for (const after of [false, true]) {
@@ -143,8 +148,8 @@
     const group = new T.Group(); group.visible=false; demo.scattering.add(group);
     const planes = new T.Group(); group.add(planes);
     const planeMaterial=demo.trackMaterial(new T.MeshBasicMaterial({color:gold,side:T.DoubleSide,transparent:true,opacity:0.42,depthWrite:false}));
-    const geom=demo.trackGeometry(new T.PlaneGeometry(0.38,0.38));
-    for (let i=-1;i<=1;i++) {const p=new T.Mesh(geom,planeMaterial);p.position.z=i*0.07;planes.add(p);}
+    const geom=demo.trackGeometry(new T.PlaneGeometry(0.66,0.66));
+    for (let i=-1;i<=1;i++) {const p=new T.Mesh(geom,planeMaterial);p.position.z=i*0.13;p.renderOrder=2;planes.add(p);}
     function line(color,n) {
       const geometry=demo.trackGeometry(new T.BufferGeometry());
       const attr=new T.Float32BufferAttribute(new Float32Array(3*n),3);geometry.setAttribute("position",attr);
@@ -176,9 +181,9 @@
       }
       arc1(t=>arc(along,theta,0.98,t)); arc2(t=>arc(point.direction,twoTheta,1.62,t));
       thetaLabel("θ",arc(along,theta,1.08,0.5)); twoLabel("2θ",arc(point.direction,twoTheta,1.72,0.5));
-      spotLabel(`(${point.key.replaceAll(","," ")})  θ ≈ ${fmt(theta)}°  ·  2θ = ${fmt(twoTheta)}°`,end.clone().add(new T.Vector3(0,0.23,-0.06)));
+      spotLabel(`(${point.key.replaceAll(","," ")})  θ ≈ ${fmt(theta)}°  ·  2θ = ${fmt(twoTheta)}°`,end.clone().multiplyScalar(0.96).add(new T.Vector3(0,0.27,0)));
       group.visible=true;
     }};
   }
-  F.XrayTeaching = {spectra, frameBoard, selection, spectrumColors, spectrumAxis, wavelength, alphaMarker, effectiveAlpha};
+  F.XrayTeaching = {spectra, frameBoard, selection, spectrumColors, electronColor, spectrumAxis, wavelength, alphaMarker, effectiveAlpha};
 })(window.FKCVR);

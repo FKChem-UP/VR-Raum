@@ -115,6 +115,16 @@
   const isRotating = mode => mode === "rotation";
   const photonCounts = {incident: {brems: 28, ka: 10, other: 5}, catcher: {brems: 25, ka: 3, other: 5}, sample: {brems: 3, ka: 7}};
   const apparatus = {position: {x: -3.6, y: 1.5, z: -2.4}, yaw: 106, scale: 0.55};
+  function nearestSpot(spots, x, y) {
+    let nearest = null, distance = Infinity;
+    for (const spot of spots) {
+      const d = Math.hypot(x - spot.position.x, y - spot.position.y);
+      if (d < distance && d <= Math.max(0.13, spot.scale.x * 1.2)) {
+        nearest = spot; distance = d;
+      }
+    }
+    return nearest;
+  }
   const exposureTime = 4, frameTime = 5;
   // Reproduzierbare Beispielstellungen; im Kristallscan ist auch ein leerer Frame möglich.
   const crystalAngles = {step: [-18.6, 17.3, 17.1, -15.5, -10], crystal: [3, 5, 10, 59, -18.6]};
@@ -150,7 +160,7 @@
   }
   F.XrayDemo = {
     projectDirection, angleGuides, scanFrame, scanModes, reflectionTolerance, distances, exposures, spotStyle,
-    beamstop, stopEntrance, blockedByBeamstop, detectorSizes, photonCounts, apparatus, latticeOptions,
+    beamstop, stopEntrance, blockedByBeamstop, detectorSizes, photonCounts, apparatus, latticeOptions, nearestSpot,
     activate(hit) {
       const demo = hit.xrayDemo;
       if (!demo || !hit.xrayInfo) return false;
@@ -286,7 +296,7 @@
 
       const {alpha, beta, brake} = F.XrayTeaching.spectrumColors;
       this.colors = {
-        electron: 0x56d9ff,
+        electron: F.XrayTeaching.electronColor,
         brems: brake,
         other: beta,
         ka: alpha,
@@ -533,8 +543,14 @@
 
       const hits = raycaster.intersectObjects(targets.concat(this.spots), false);
 
-      return hits.find(hit => !hit.object.userData.reflectionPoint ||
-        hit.uv && Math.hypot(hit.uv.x - 0.5, hit.uv.y - 0.5) <= 0.48) || null;
+      const first = hits.find(hit => !hit.object.userData.reflectionPoint ||
+        hit.uv && Math.hypot(hit.uv.x - 0.5, hit.uv.y - 0.5) <= 0.48);
+      if (first?.object === this.detectorFace && this.spots.length) {
+        const local = this.detector.worldToLocal(first.point.clone());
+        const spot = nearestSpot(this.spots, local.x, local.y);
+        if (spot) return {...first, object: spot};
+      }
+      return first || null;
     },
 
     buildInfoPanel: function () {
@@ -936,7 +952,7 @@
       this.rebuildExposure();
     },
 
-    addStream: function (start, end, color, count, rate, phase = 0, spread = 0) {
+    addStream: function (start, end, color, count, rate, phase = 0) {
       const mesh = new T.InstancedMesh(
         this.particleGeometry, this.basic(color), count
       );
@@ -950,7 +966,7 @@
         start: start.clone(),
         end: end.clone(),
         count,
-        rate, phase, spread
+        rate, phase
       });
     },
 
@@ -1195,22 +1211,33 @@
         [catcher]
       );
 
-      const addPhotons = (start, end, counts, spread = 0.18) => Object.entries(counts).forEach(([key, count], index) =>
-        this.addStream(start, end, this.colors[key], count, 0.6, index * 0.31, (index - 1) * spread));
+      // Gleichmäßig versetzte Zeitphasen, aber dieselbe gerade Bahn für alle Farben.
+      const addPhotons = (start, end, counts) => {
+        const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+        const events = Object.entries(counts).flatMap(([key, count]) => Array.from({length: count}, (_, i) =>
+          ({key, order: (i + 0.5) / count}))).sort((a, b) => a.order - b.order);
+        for (const [key, count] of Object.entries(counts)) {
+          this.addStream(start, end, this.colors[key], count, 0.6);
+          this.streams.at(-1).phases = events.flatMap((event, i) => event.key === key ? [i / total] : []);
+        }
+      };
       addPhotons(this.target, this.mono, photonCounts.incident);
       addPhotons(this.mono, vec(0, 0, catcherZ - 0.11), photonCounts.catcher);
       const canvas = document.createElement("canvas");
       canvas.width = 256; canvas.height = 72;
       const ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#102738"; ctx.fillRect(0, 0, 256, 72);
+      ctx.strokeStyle = "#102738"; ctx.lineWidth = 6; ctx.lineJoin = "round";
       ctx.fillStyle = "#ffffff"; ctx.font = "bold 49px Arial"; ctx.textAlign = "center";
+      ctx.strokeText("Photonen", 128, 53);
       ctx.fillText("Photonen", 128, 53);
       const texture = new T.CanvasTexture(canvas); this.textures.add(texture);
-      const material = this.trackMaterial(new T.SpriteMaterial({map: texture, depthWrite: false, toneMapped: false}));
-      this.photonLabels = [0.20, 0.62].map((phase, index) => {
-        const label = new T.Sprite(material); label.scale.set(0.84, 0.24, 1);
-        label.raycast = () => {}; this.model.add(label); return {label, phase, index};
-      });
+      const material = this.trackMaterial(new T.SpriteMaterial({map: texture, transparent: true, depthWrite: false, toneMapped: false}));
+      const label = new T.Sprite(material);
+      label.scale.set(0.95, 0.27, 1);
+      label.position.lerpVectors(this.target, this.mono, 0.55);
+      label.position.y += 0.33;
+      label.raycast = () => {};
+      this.model.add(label);
 
       const collimatorCenter = this.mono.clone()
         .addScaledVector(this.beamDirection, 1.65);
@@ -1252,7 +1279,7 @@
         .addScaledVector(this.beamDirection, 4.4);
 
       this.line(this.mono, this.samplePosition, this.colors.ka, this.model, 0.5);
-      addPhotons(this.mono, this.samplePosition, photonCounts.sample, 0.05);
+      addPhotons(this.mono, this.samplePosition, photonCounts.sample);
     },
 
     buildScattering: function () {
@@ -1530,13 +1557,15 @@
        * Anforderung sichtbar. Ihre Marker liegen oberhalb
        * der Bodenfläche.
        */
+      const side = x => vec(x, 1.10, 3.55).sub(vec(apparatus.position.x, apparatus.position.y, apparatus.position.z))
+        .applyAxisAngle(this.axisY, -T.MathUtils.degToRad(apparatus.yaw)).multiplyScalar(1 / apparatus.scale);
       this.addInfo(
         "Röntgenröhre → Einkristallbeugung",
         "Start/Pause und Tempo: im Handmenü „Röntgendemo“ öffnen. " +
         "Für eine Erklärung ein Bauteil oder i mit Trigger oder Maus anklicken. " +
         "Die Apparatur ist durchgehbar, " +
         "aber nicht greifbar oder bemalbar.",
-        vec(-4, -0.25, 4.8),
+        side(-3.70),
         []
       );
 
@@ -1546,7 +1575,7 @@
         "Röntgenstrahlung ist unsichtbar; die Farben sind " +
         "symbolisch. Bewegte Kugeln dienen nur als schematische " +
         "Teilchenmarker.",
-        vec(-3.6, -0.25, 6.1),
+        side(-3.15),
         []
       );
 
@@ -1558,7 +1587,7 @@
         "Berechnet werden geometrische Reflexpositionen, keine " +
         "Strukturfaktoren oder Intensitäten. Die Ewald-" +
         "Schalentoleranz dient nur der Veranschaulichung.",
-        vec(-3.2, -0.25, 7.4),
+        side(-2.60),
         []
       );
 
@@ -1568,7 +1597,7 @@
         "Rosa: Kβ und andere charakteristische Linien. " +
         "Grün: Mo-Kα₁ und Mo-Kα₂ gemeinsam dargestellt. Blau: gebeugte Strahlung. " +
         "Die Anzahlen sind qualitativ gewählt, keine gemessenen Intensitäten. Die Farben dienen nur der Veranschaulichung.",
-        vec(-2.8, -0.25, 8.7),
+        side(-2.05),
         []
       );
     },
@@ -1799,24 +1828,17 @@
 
       for (const stream of this.streams) {
         for (let i = 0; i < stream.count; i++) {
-          const s = (t * stream.rate + i / stream.count + stream.phase) % 1;
+          const s = (t * stream.rate + (stream.phases?.[i] ?? i / stream.count + stream.phase)) % 1;
 
           this.dummy.position.lerpVectors(
             stream.start, stream.end, s
           );
-          this.dummy.position.y += stream.spread * Math.sin(Math.PI * s);
 
           this.dummy.updateMatrix();
           stream.mesh.setMatrixAt(i, this.dummy.matrix);
         }
 
         stream.mesh.instanceMatrix.needsUpdate = true;
-      }
-
-      for (const {label, phase, index} of this.photonLabels) {
-        const s = (t * 0.6 + phase) % 1;
-        label.position.lerpVectors(this.target, this.mono, s);
-        label.position.y += 0.22 + index * 0.22;
       }
 
       this.impact.scale.setScalar(
@@ -1895,7 +1917,7 @@
   });
 
   /*
-   * Flache Bodenmarkierung statt erhöhtem Podest.
+   * Nur der Lehrstandpunkt markiert den Standardboden.
    * Keine zusätzliche Navigationssperre.
    */
   AFRAME.registerComponent("fkc-xray-platform-cleanup", {
@@ -1938,58 +1960,11 @@
       id: "fkc-xray-platform"
     }, parent);
 
-    const group = new T.Group();
-
-    const floor = new T.Mesh(
-      new T.PlaneGeometry(8, 8),
-      new T.MeshStandardMaterial({
-        color: "#283b40",
-        roughness: 0.8,
-        metalness: 0,
-        side: T.DoubleSide
-      })
-    );
-
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = 0.012;
-    group.add(floor);
     const viewpoint = new T.Mesh(new T.RingGeometry(0.30, 0.34, 40),
       new T.MeshBasicMaterial({color: 0xffd36c, side: T.DoubleSide}));
     viewpoint.rotation.x = -Math.PI / 2;
     viewpoint.position.y = 0.016;
-    group.add(viewpoint);
-
-    const borderMaterial = new T.MeshStandardMaterial({
-      color: "#c5a052",
-      roughness: 0.55,
-      metalness: 0.2
-    });
-
-    const horizontalGeometry = new T.BoxGeometry(
-      8, 0.003, 0.035
-    );
-
-    const verticalGeometry = new T.BoxGeometry(
-      0.035, 0.003, 8
-    );
-
-    [-1, 1].forEach(sign => {
-      const horizontal = new T.Mesh(
-        horizontalGeometry, borderMaterial
-      );
-
-      horizontal.position.set(0, 0.015, sign * 3.98);
-      group.add(horizontal);
-
-      const vertical = new T.Mesh(
-        verticalGeometry, borderMaterial
-      );
-
-      vertical.position.set(sign * 3.98, 0.015, 0);
-      group.add(vertical);
-    });
-
-    platform.setObject3D("mesh", group);
+    platform.setObject3D("mesh", viewpoint);
     platform.setAttribute("fkc-xray-platform-cleanup", "");
 
     const demo = F.create("a-entity", {

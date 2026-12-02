@@ -82,7 +82,19 @@ assert.equal(inspected,null); assert.ok(rayDisplay.visible);
 demo.detectorGuides={};demo.detectorLabels={};demo.setAngleGrid(false);
 assert.equal(demo.detectorGuides.visible,false);assert.equal(demo.detectorLabels.visible,false);
 const {projectDirection, angleGuides, scanFrame, scanModes, reflectionTolerance,
-  beamstop, stopEntrance, blockedByBeamstop, detectorSizes} = F.XrayDemo;
+  beamstop, stopEntrance, blockedByBeamstop, detectorSizes, nearestSpot} = F.XrayDemo;
+const leftSpot = {position: {x: 0, y: 0}, scale: {x: 0.07}};
+const rightSpot = {position: {x: 0.16, y: 0}, scale: {x: 0.07}};
+assert.equal(nearestSpot([leftSpot, rightSpot], 0.12, 0.03), rightSpot);
+assert.equal(nearestSpot([leftSpot, rightSpot], 0.40, 0), null);
+const rayTargetDemo = {...components["fkc-xray-demo"], model: {visible: true},
+  el: {object3D: {updateWorldMatrix() {}}}, detector: {worldToLocal(p) { return p; }},
+  detectorFace: {visible: true, userData: {}}, spots: [leftSpot, rightSpot]};
+rayTargetDemo.infoMeshes = [rayTargetDemo.detectorFace];
+const faceRay = {intersectObjects() {
+  return [{object: rayTargetDemo.detectorFace, point: {clone: () => ({x: 0.12, y: 0.03})}}];
+}};
+assert.equal(rayTargetDemo.findInformationHit(faceRay).object, rightSpot);
 assert.ok(reflectionTolerance > 0.0035 && reflectionTolerance < 0.01);
 assert.ok(beamstop.center + beamstop.length / 2 < 4.7 * 40 / 60 - 0.012,
   "Beamstop steht auch vor der nächstgelegenen Detektorfläche bei 0°");

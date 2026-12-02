@@ -4,7 +4,7 @@
   const T = AFRAME.THREE;
   const voltage = 50, current = 1; // kV / mA; elektrische Röhrenleistung in W = U · I.
   const kEdge = 20.0; // keV, rounded
-  const {spectrumColors, spectrumAxis, wavelength, alphaMarker} = F.XrayTeaching;
+  const {spectrumColors, electronColor, spectrumAxis, wavelength, alphaMarker} = F.XrayTeaching;
   const lines = {
     alpha1: {label: "Kα₁", shell: "L₃ (2p₃/₂)", energy: 17.48, color: spectrumColors.alpha},
     alpha2: {label: "Kα₂", shell: "L₂ (2p₁/₂)", energy: 17.37, color: spectrumColors.alpha},
@@ -139,14 +139,14 @@
           keep(new T.MeshBasicMaterial({color: "#a9dce9", transparent: true, opacity: 0.38, depthWrite: false})));
         this.outerShells.add(ring);
       }
-      this.kElectron = dot("#87b6e0", 0.045, k);
-      dot("#87b6e0", 0.041, [0.23, -0.08, -0.06]);
+      this.kElectron = dot(electronColor, 0.045, k);
+      dot(electronColor, 0.041, [0.23, -0.08, -0.06]);
       this.hole = new T.Mesh(keep(new T.TorusGeometry(0.047, 0.009, 8, 24)),
         keep(new T.MeshBasicMaterial({color: "#ff826f", side: T.DoubleSide})));
       this.hole.position.set(...k); this.model.add(this.hole);
-      this.donors = Object.fromEntries(Object.keys(lines).map(key => [key, dot(lines[key].color, 0.049, outer[key])]));
-      this.projectile = dot("#ffe26b", 0.06, [-1.13, 0.04, 0.08]);
-      this.ejected = dot("#87b6e0", 0.045, k);
+      this.donors = Object.fromEntries(Object.keys(lines).map(key => [key, dot(electronColor, 0.049, outer[key])]));
+      this.projectile = dot(electronColor, 0.06, [-1.13, 0.04, 0.08]);
+      this.ejected = dot(electronColor, 0.045, k);
       // Real geometry keeps the wave thick in WebGL/XR, unlike LineBasicMaterial.linewidth.
       const segment = keep(new T.CylinderGeometry(0.011, 0.011, 1, 8));
       this.wave = new T.InstancedMesh(segment, keep(new T.MeshBasicMaterial({color: spectrumColors.alpha, toneMapped: false})), 40);
@@ -297,7 +297,7 @@
         this.wave.instanceMatrix.needsUpdate = true;
       }
       const photonStatus = line ? `${line.label} · Photon mit ${String(line.energy).replace(".", ",")} keV` : "";
-      const step = ["Anflug · gelb: schnelles Elektron", "Stoß · K-Elektron wird herausgelöst", `${line?.shell || ""} → K · Elektron füllt die Lücke`, photonStatus,
+      const step = ["Anflug · blau: schnelles Elektron", "Stoß · K-Elektron wird herausgelöst", `${line?.shell || ""} → K · Elektron füllt die Lücke`, photonStatus,
         `Bremsphoton · Beispiel: ${brake?.energy} keV`][s.stage];
       if (step !== this.lastStep) {
         this.paint(this.status, step, [], "#16394d"); this.lastStep = step;
@@ -332,7 +332,7 @@
   F.RoomBuilder.build = function (parent, config, rooms) {
     const result = buildRoom.call(this, parent, config, rooms);
     if (config.id === "vorlesung-5") {
-      const station = F.create("a-entity", {id: "fkc-mo-xray-station", class: "vr-action", position: "3.65 1.55 1.65", rotation: "0 -114 0"}, parent);
+      const station = F.create("a-entity", {id: "fkc-mo-xray-station", class: "vr-action", position: "2.70 1.55 3.55", rotation: "0 -143 0"}, parent);
       station.setAttribute("fkc-mo-xray", "");
     }
     return result;
