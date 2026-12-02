@@ -248,7 +248,7 @@ assert.equal(inkOf("Abspieltempo"),"#782a2a");
 assert.equal(inkOf("Start"),"#191919");
 delete menu.el.components["fkc-tutorial"];
 F.XrayDemo = {scanModes: {rotation: "Dauerrotation", step: "Schrittaufnahme", detector: "Nur Detektor", crystal: "Nur Kristall", plate: "Starre Photoplatte"},
-  distances: [40, 60, 100], exposures: [0.2, 1, 5]};
+  distances: [40, 60, 100], exposures: [0.2, 1, 5], latticeOptions: [5, 12]};
 for (const [id, component, label] of [["fkc-welcome-experiment", "fkc-welcome-demo", "NaCl-Demo"],
   ["fkc-xray-experiment", "fkc-xray-demo", "Röntgendemo"]]) {
   const calls = [];
@@ -258,7 +258,7 @@ for (const [id, component, label] of [["fkc-welcome-experiment", "fkc-welcome-de
     scanMode: "step", setScanMode(mode) { this.scanMode = mode; }, nextFrame() { calls.push("frame"); },
     showZeroAngle() { calls.push("zero-angle"); },
     detectorDistance: 60, exposure: 1, setDetectorDistance(value) { this.detectorDistance = value; },
-    setExposure(value) { this.exposure = value; },
+    setExposure(value) { this.exposure = value; }, lattice: 5, setLattice(value) { this.lattice = value; },
     clearInformation() { calls.push("close"); }, setExplanations(value) { this.explanations = value; }};
   entities.set(id, {isConnected: true, components: {[component]: demo}});
   menu.model = {id: "room-root", dataset: {}, querySelector: () => null};
@@ -278,6 +278,7 @@ for (const [id, component, label] of [["fkc-welcome-experiment", "fkc-welcome-de
     press("Nur Detektor"); assert.equal(demo.scanMode, "detector");
     press("Nur Kristall"); assert.equal(demo.scanMode, "crystal");
     press("40 mm"); assert.equal(demo.detectorDistance, 40);
+    press("Zelle: a = 12 Å"); assert.equal(demo.lattice, 12);
     press("0,2 s"); assert.equal(demo.exposure, 0.2);
     press("Nächstes Bild (pausiert)"); assert.equal(calls.at(-1), "frame");
     press("Detektorzentrum auf 0°"); assert.equal(calls.at(-1), "zero-angle");

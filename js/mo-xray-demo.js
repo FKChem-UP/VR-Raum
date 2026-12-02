@@ -15,8 +15,8 @@
   const continuum = spectrumColors.brake, modes = [...Object.keys(lines), ...Object.keys(braking)], duration = 14000;
   const info = {
     impact: ["1 · Elektronenstoß", `Bei ${voltage} kV erreichen die Elektronen bis zu ${voltage} keV. Der Röhrenstrom (${current} mA) bestimmt, wie viele Elektronen pro Zeit die Mo-Anode treffen. Ein Stoß mit genügend Energie kann ein 1s-Elektron auslösen (Mo-K-Kante: ca. 20,0 keV). Eine K-Lücke bleibt zurück.`],
-    alpha1: ["2 · Kα₁: L₃ → K", "Ein Elektron aus L₃ (2p₃/₂) füllt die K-Lücke (1s). Die Energiedifferenz wird als Röntgenphoton frei: ca. 17,48 keV bzw. 0,709 Å. Kα₁ und Kα₂ sind alternative Wege, nicht zwei Photonen aus derselben K-Lücke."],
-    alpha2: ["2 · Kα₂: L₂ → K", "Stattdessen kann ein Elektron aus L₂ (2p₁/₂) die K-Lücke füllen: ca. 17,37 keV bzw. 0,714 Å. Spin-Bahn-Kopplung spaltet das 2p-Niveau. Deshalb liegen die beiden Linien nur etwa 0,11 keV auseinander."],
+    alpha1: ["Kα₁: 2p₃/₂ → 1s", "Bei beiden Kα-Linien füllt ein 2p-Elektron die 1s-Lücke. Spin-Bahn-Kopplung spaltet 2p in zwei Niveaus. Aus 2p₃/₂ (L₃) entsteht Kα₁: 17,48 keV. 2s → 1s ist kein erlaubter elektrischer Dipolübergang (Δℓ = 0)."],
+    alpha2: ["Kα₂: 2p₁/₂ → 1s", "Alternativ füllt ein Elektron aus 2p₁/₂ (L₂) dieselbe 1s-Lücke: Kα₂ mit 17,37 keV. Kα₁ und Kα₂ sind zwei mögliche Übergänge, nicht zwei Photonen aus einer Lücke. Beide stammen aus 2p, keiner aus 2s."],
     beta1: ["2 · Kβ₁: M₃ → K", "Auch ein Elektron aus M₃ (3p₃/₂) kann die K-Lücke füllen. Die größere Energiedifferenz ergibt Mo-Kβ₁: ca. 19,61 keV bzw. 0,632 Å. Die M₃-Lücke bleibt zurück; weitere Kβ-Linien sind hier nicht dargestellt."],
     brake: ["Bremsstrahlung · hohe Energie", "Beim kernnahen Vorbeiflug wirkt ein stärkeres elektrisches Feld. Gezeigt ist ein möglicher großer Energieverlust: 35 von 50 keV gehen ins Photon. Keine K-Lücke nötig; der Abstand legt die Photonenenergie nicht eindeutig fest."],
     brakeSoft: ["Bremsstrahlung · niedrige Energie", "Weiter vom Kern entfernt ist die Ablenkung hier schwächer. Gezeigt ist ein möglicher kleiner Energieverlust: 8 von 50 keV. Die zusätzlichen Schalen dienen nur als Orientierung; der Prozess ist kein Schalenübergang."],
@@ -49,7 +49,7 @@
     return e > 0 && e < voltage ? 0.6 * (1 - Math.exp(-e / 3)) * (1 - e / voltage) : 0;
   }
 
-  function spectrum(ctx, w, h, mode) {
+  function spectrum(ctx, w, h, mode, emitted = false) {
     ctx.fillStyle = "#102738"; ctx.fillRect(0, 0, w, h);
     const text = (value, x, y, size, color = "#f0f7fb") => {
       ctx.fillStyle = color; ctx.font = `${size}px Arial`; ctx.fillText(value, x, y);
@@ -58,6 +58,16 @@
     text("Relative Intensität", 55, 90, 24);
     const left = 64, right = 610, base = 411, top = 110;
     const x = e => mix(left, right, e / voltage);
+    const active = lines[mode] || braking[mode];
+    const color = active.color || continuum;
+    function band(px, y, bottom, width) {
+      ctx.save(); ctx.globalAlpha = emitted ? 0.33 : 0.15;
+      ctx.fillStyle = color; ctx.fillRect(px - width / 2, y, width, bottom - y);
+      ctx.globalAlpha = emitted ? 0.95 : 0.48;
+      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(px - width / 2, y, width, bottom - y);
+      ctx.restore();
+    }
+    band(x(active.energy), 117, base, 20);
     ctx.strokeStyle = "#ccdbe6"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left, base); ctx.lineTo(right, base); ctx.stroke();
     spectrumAxis(ctx, x, base, [0, 10, 20, 30, 40, 50]);
@@ -86,6 +96,7 @@
     text("Kα-Dublett · vergrößert", 659, 150, 25);
     ctx.fillStyle = continuum; ctx.fillRect(664, 383, 307, 3);
     const dx = e => mix(739, 887, (e - lines.alpha2.energy) / (lines.alpha1.energy - lines.alpha2.energy));
+    if (mode.startsWith("alpha")) band(dx(active.energy), 178, 383, 34);
     for (const [key, py] of [["alpha2", 274], ["alpha1", 211]]) {
       const line = lines[key];
       const px = dx(line.energy);
@@ -94,8 +105,10 @@
     }
     spectrumAxis(ctx, dx, 383, [lines.alpha2.energy, lines.alpha1.energy], 2, true);
     text("keV", 946, 413, 21); text("Å", 946, 440, 21, "#a9dce9");
-    text(`Kβ₁: 19,61 keV · ${wavelength(lines.beta1.energy).toFixed(3).replace(".", ",")} Å`, 663, 496, 22, lines.beta1.color);
-    text("Schematisch · ungefiltert · weitere Kβ-Linien nicht gezeigt", 28, 573, 23);
+    text("Kα₁: 2p₃/₂ → 1s", 663, 481, 23, spectrumColors.alpha);
+    text("Kα₂: 2p₁/₂ → 1s", 663, 510, 23, spectrumColors.alpha);
+    text(`${emitted ? "Photon" : "Gewählt"}: ${active.label || "Bremsstrahlung"} · ${String(active.energy).replace(".", ",")} keV`, 28, 553, 23, color);
+    text("Schematisch · ungefiltert · weitere Kβ-Linien nicht gezeigt", 28, 582, 21);
   }
 
   AFRAME.registerComponent("fkc-mo-xray", {
@@ -194,8 +207,6 @@
     },
 
     refresh() {
-      spectrum(this.board.ctx, this.board.w, this.board.h, this.mode);
-      this.board.texture.needsUpdate = true;
       const {ctx, w, h, texture} = this.controls;
       ctx.fillStyle = "#102738"; ctx.fillRect(0, 0, w, h);
       const buttons = [
@@ -248,6 +259,13 @@
 
     renderFrame() {
       const s = frame(this.mode, this.clock), line = lines[this.mode];
+      const emitted = s.photon > 0;
+      const spectrumKey = `${this.mode}:${emitted}`;
+      if (spectrumKey !== this.spectrumKey) {
+        spectrum(this.board.ctx, this.board.w, this.board.h, this.mode, emitted);
+        this.board.texture.needsUpdate = true;
+        this.spectrumKey = spectrumKey;
+      }
       const brake = braking[this.mode];
       this.outerShells.visible = this.mode === "brakeSoft" && s.incomingVisible;
       this.projectile.position.set(...s.incoming); this.projectile.visible = s.incomingVisible;

@@ -10,12 +10,25 @@ const components = {};
 const el = {isConnected: true, sceneEl: {}, components: {}};
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/xray-demo.js"), "utf8"), {
   window: {FKCVR: F}, document: {getElementById: () => el},
-  AFRAME: {THREE: {Mesh: class {
+  AFRAME: {THREE: {EdgesGeometry: class { constructor(geometry) { this.source = geometry; } }, Vector3: class {
+    constructor(x = 0, y = 0, z = 0) { Object.assign(this, {x, y, z}); }
+    copy(v) { Object.assign(this, {x: v.x, y: v.y, z: v.z}); return this; }
+    applyQuaternion() { return this; } // Identity orientation for the numerical comparison.
+    length() { return Math.hypot(this.x, this.y, this.z); }
+    normalize() { const r = this.length(); this.x /= r; this.y /= r; this.z /= r; return this; }
+  }, Mesh: class {
     position = {set(...values) { this.values = values; }};
     scale = {setScalar() {}};
     userData = {};
   }}, registerComponent(name, spec) { components[name] = spec; }}
 });
+// Exercise the start of the actual setup, not just scanFrame/info handlers.
+const hull = {geometry: {}, position: {}};
+const stopBuild = Symbol("hull built and passed to edges geometry");
+const tube = {...components["fkc-xray-demo"], material() {},
+  box(size) { assert.deepEqual(Array.from(size), [6.5, 2.5, 2.5]); return hull; },
+  trackGeometry(edges) { assert.equal(edges.source, hull.geometry); throw stopBuild; }};
+assert.throws(() => tube.buildTube(), error => error === stopBuild);
 let placed = 0, highlighted = 0;
 const markerMesh = {};
 const entry = {marker: {children: [markerMesh], visible: true, scale: {setScalar() {}}}};
@@ -183,8 +196,32 @@ const {spotStyle} = F.XrayDemo;
 assert.ok(spotStyle(40, 1).opacity > spotStyle(60, 1).opacity);
 assert.ok(spotStyle(60, 1).opacity > spotStyle(100, 1).opacity);
 assert.ok(spotStyle(100, 1).radius > spotStyle(40, 1).radius);
+assert.ok(spotStyle(60, 1, 12).radius < spotStyle(60, 1, 5).radius / 2);
 assert.ok(spotStyle(100, 5).opacity > spotStyle(100, 0.2).opacity);
 assert.equal(spotStyle(100, 5).radius, spotStyle(100, 0.2).radius);
+const grid = {...components["fkc-xray-demo"], lattice: 5, detectorDistance: 60, exposure: 1,
+  data: {wavelength: 0.7107}, scanMode: "plate", time: 0, updateFrame(force) { assert.ok(force); },
+  rotationQ: {setFromAxisAngle() {}}, gTemp: projection.reflections[0].direction, reflections: []};
+// The same reciprocal-space interval is sampled more densely for a larger direct cell.
+grid.buildReciprocalGrid();
+const small = grid.reciprocalPoints.length;
+const Vector = grid.reciprocalPoints[0].g.constructor;
+grid.gTemp = new Vector(); grid.outTemp = new Vector();
+const countVisible = () => {
+  grid.calculateReflections(0);
+  return grid.reflections.filter(({direction: d}) => {
+    const p = projectDirection(d.x, d.y, d.z, 0, 1, 4.7);
+    return p && Math.abs(p[0]) < 6 && Math.abs(p[1]) < 2.5 && !blockedByBeamstop(d);
+  }).length;
+};
+const few = countVisible();
+grid.setLattice(12);
+assert.ok(grid.reciprocalPoints.length > 8 * small);
+assert.ok(Math.abs(grid.reciprocalPoints.find(p => p.key === "1,0,0").g.x - 1/12) < 1e-12);
+assert.equal(grid.paused, true);
+assert.ok(countVisible() > 2 * few && few > 0, "Bei gleicher Orientierung treffen deutlich mehr Reflexe auf die Platte");
+grid.setLattice(5);
+assert.equal(grid.reciprocalPoints.length, small);
 const radius = 4.7;
 const labels = [];
 for (const beta of [0, 20, 35, 50, 65].map(deg => deg * Math.PI / 180)) {

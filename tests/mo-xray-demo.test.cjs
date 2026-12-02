@@ -71,6 +71,10 @@ for (const method of ["fillRect", "beginPath", "moveTo", "lineTo", "stroke", "st
 spectrum(ctx, 1024, 604, "beta1");
 for (const label of ["Kβ₁", "∞", "0,248", "0,709", "0,714", "Kα ≈ 0,7107 Å", "Wellenlänge / Å"]) assert.ok(labels.includes(label), label);
 spectrum(ctx, 1024, 604, "brakeSoft"); assert.ok(labels.includes("8 keV"));
+spectrum(ctx, 1024, 604, "alpha2", true);
+assert.ok(labels.includes("Kα₁: 2p₃/₂ → 1s"));
+assert.ok(labels.includes("Kα₂: 2p₁/₂ → 1s"));
+assert.ok(labels.includes("Photon: Kα₂ · 17,37 keV"));
 
 const mesh = {}, demo = {controls: {w: 960, h: 250, mesh}, paused: false, showInfo: true,
   click: component.click, refresh() {}, renderFrame() {}};

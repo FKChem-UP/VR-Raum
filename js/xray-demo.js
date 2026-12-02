@@ -120,6 +120,7 @@
   const crystalAngles = {step: [-18.6, 17.3, 17.1, -15.5, -10], crystal: [3, 5, 10, 59, -18.6]};
   const reflectionTolerance = 0.006; // Å⁻¹, endliche Ewald-Schale des Lehrmodells.
   const distances = [40, 60, 100], exposures = [0.2, 1, 5];
+  const latticeOptions = [5, 12];
   const referenceRadius = 4.7;
   const beamstop = Object.freeze({center: 2.45, radius: 0.18, length: 0.26});
   const stopEntrance = beamstop.center - beamstop.length / 2;
@@ -127,11 +128,12 @@
     return direction.z > 0 && Math.hypot(direction.x, direction.y) * stopEntrance <= beamstop.radius * direction.z;
   }
   const settingsLabel = value => String(value).replace(".", ",");
-  function spotStyle(distance, exposure) {
+  function spotStyle(distance, exposure, lattice = latticeOptions[0]) {
     const relativeDistance = distance / 60;
     // Schematically combine a local detector blur with angular divergence.
     // The opacity describes peak brightness, not integrated Bragg intensity.
-    return {radius: Math.hypot(0.21, 0.12 * relativeDistance),
+    const scale = lattice === latticeOptions[1] ? 0.45 : 1;
+    return {radius: scale * Math.hypot(0.14, 0.075 * relativeDistance),
       opacity: 1 - Math.exp(-0.9 * exposure / relativeDistance ** 2)};
   }
   function scanFrame(mode, time) {
@@ -148,7 +150,7 @@
   }
   F.XrayDemo = {
     projectDirection, angleGuides, scanFrame, scanModes, reflectionTolerance, distances, exposures, spotStyle,
-    beamstop, stopEntrance, blockedByBeamstop, detectorSizes, photonCounts, apparatus,
+    beamstop, stopEntrance, blockedByBeamstop, detectorSizes, photonCounts, apparatus, latticeOptions,
     activate(hit) {
       const demo = hit.xrayDemo;
       if (!demo || !hit.xrayInfo) return false;
@@ -237,6 +239,7 @@
       this.removed = false;
       this.scanMode = "rotation";
       this.detectorDistance = 60;
+      this.lattice = this.data.lattice;
       this.exposure = 1;
       this.lastFrame = -1;
       this.lastMoving = null;
@@ -919,6 +922,14 @@
       this.rebuildExposure();
     },
 
+    setLattice: function (lattice) {
+      if (!latticeOptions.includes(lattice) || lattice === this.lattice) return;
+      this.lattice = lattice;
+      this.reflectionOmega = null;
+      this.buildReciprocalGrid();
+      this.rebuildExposure();
+    },
+
     setExposure: function (seconds) {
       if (!exposures.includes(seconds) || seconds === this.exposure) return;
       this.exposure = seconds;
@@ -944,7 +955,7 @@
     },
 
     buildTube: function () {
-      const face = this.addInfo(
+      const tube = this.box(
         [6.5, 2.5, 2.5],
         vec(-2.5, 0, 0),
         this.material(0x9bc8ed, {
@@ -1486,18 +1497,20 @@
 
     buildReciprocalGrid: function () {
       this.reciprocalPoints = [];
+      const lattice = this.lattice;
+      const limit = Math.floor(6 * lattice / latticeOptions[0]);
 
-      for (let h = -6; h <= 6; h++) {
-        for (let k = -6; k <= 6; k++) {
-          for (let l = -6; l <= 6; l++) {
+      for (let h = -limit; h <= limit; h++) {
+        for (let k = -limit; k <= limit; k++) {
+          for (let l = -limit; l <= limit; l++) {
             if (h === 0 && k === 0 && l === 0) continue;
 
             this.reciprocalPoints.push({
               key: h + "," + k + "," + l,
               g: vec(
-                h / this.data.lattice,
-                k / this.data.lattice,
-                l / this.data.lattice
+                h / lattice,
+                k / lattice,
+                l / lattice
               ),
               direction: new V(),
               distance: 5,
@@ -1541,6 +1554,7 @@
         "Geometrisches Beugungsmodell",
         "Mo-Kα₁: λ ≈ 0,7093 Å; Mo-Kα₂: λ ≈ 0,7136 Å. " +
         "Das kubische Lehrmodell rechnet vereinfacht mit einer effektiven Wellenlänge von 0,7107 Å. " +
+        "Die Modellzelle ist zwischen a = 5 und 12 Å umschaltbar. Die größere Zelle führt zu engeren Netzpunkten im reziproken Raum. " +
         "Berechnet werden geometrische Reflexpositionen, keine " +
         "Strukturfaktoren oder Intensitäten. Die Ewald-" +
         "Schalentoleranz dient nur der Veranschaulichung.",
@@ -1620,7 +1634,7 @@
     },
 
     projectReflections: function (moving, preserveSpots) {
-      const style = spotStyle(this.detectorDistance, this.exposure);
+      const style = spotStyle(this.detectorDistance, this.exposure, this.lattice);
       this.spotMaterial.opacity = style.opacity;
       for (const point of this.reflections) {
         point.hit = false;
@@ -2169,6 +2183,11 @@
       button(`Winkelraster: ${demo.angleGrid ? "an" : "aus"}`, () => {
         demo.setAngleGrid(!demo.angleGrid);
         notify(this, demo.angleGrid ? "Winkelraster eingeblendet." : "Winkelraster ausgeblendet.");
+      });
+
+      button(`Kristallzelle: a = ${demo.lattice} Å – wechseln`, () => {
+        demo.setLattice(latticeOptions.find(value => value !== demo.lattice));
+        notify(this, `Kristallzelle a = ${demo.lattice} Å · neues Bild · pausiert`);
       });
 
       button(`Detektorabstand: ${demo.detectorDistance} mm – wechseln`, () => {

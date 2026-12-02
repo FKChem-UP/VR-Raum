@@ -291,7 +291,7 @@
         structure && structure.mode, structure?.contactDepth, model.fkcStyle, F.Measure && F.Measure.enabled,
         F.Measure && F.Measure.mode, this.el.components["fkc-measurements"]?.saved?.length,
         !!demo, demo?.paused, demo?.shown, demo?.data.speed, demo?.loop, demo?.playDirection, demo?.explanations,
-        demo?.scanMode, demo?.detectorDistance, demo?.exposure, demo?.angleGrid,
+        demo?.scanMode, demo?.detectorDistance, demo?.exposure, demo?.angleGrid, demo?.lattice,
         this.hoverIndex, this.pressedIndex,
         F.HandMenu.size, model.fkcBondColorMode, model.fkcBondColor, model.fkcBondThickness, model.fkcHydrogenThickness, F.StructureAnalysis?.revision,
         environment && environment.enabled, environment && environment.radius,
@@ -504,7 +504,7 @@
           demo.paused = !demo.paused;
           demo.updateAnimation?.(true);
         }), tile("Zum Anfang (pausiert)", () => demo.restart())], true);
-        text("Abspieltempo");
+        if (nacl) text("Abspieltempo");
         row([0.5, 1, 2].map(speed => tile(`${String(speed).replace(".", ",")}×`,
           () => demo.el.setAttribute(component, "speed", speed), demo.data.speed === speed)), true);
         if (nacl) {
@@ -519,7 +519,8 @@
           row(modes.slice(0, 3), true); row(modes.slice(3), true);
           row([tile("Nächstes Bild (pausiert)", () => demo.nextFrame()),
             ...(demo.scanMode === "plate" ? [] : [tile("Detektorzentrum auf 0°", () => demo.showZeroAngle())])], true);
-          text("Detektorabstand");
+          row(F.XrayDemo.latticeOptions.map(value => tile(`Zelle: a = ${value} Å`,
+            () => demo.setLattice(value), demo.lattice === value)), true);
           row(F.XrayDemo.distances.map(distance => tile(`${distance} mm`,
             () => demo.setDetectorDistance(distance), demo.detectorDistance === distance)), true);
           text("Belichtungszeit · Helligkeit im Modell");
