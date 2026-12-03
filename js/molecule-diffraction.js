@@ -10,6 +10,7 @@
   const families = {"100": [0, 1], "010": [1, 1], "200": [0, 2]};
   const cells = [[5, 6, 7], [7, 6, 7]];
   const copies = [-1, 0, 1];
+  const grid = copies.flatMap(n => copies.map(column => ({n,column})));
   const initial = () => ({family: "100", cell: 0, angle: bragg("100", 0), single: false,
     view: "atoms", element: "all", running: true, speed: 1, time: 0, moveCl: false});
   function bragg(family, cell) {
@@ -25,13 +26,14 @@
     [re + weight * Math.cos(phase), im + weight * Math.sin(phase)], [0, 0]);
   function contributions(s) {
     const g = geometry(s), repeats = s.single ? [0] : copies;
-    const terms = repeats.flatMap(n => atoms.map(atom => ({...atom, n,
+    const shownCells = s.single ? [{n:0,column:0}] : grid;
+    const terms = shownCells.flatMap(({n,column}) => atoms.map(atom => ({...atom, n, column,
       phase: tau * g.q * (atom.p[g.axis] + n * g.lengths[g.axis]),
-      p: atom.p.map((value, axis) => value + (axis === g.axis ? n * g.lengths[axis] : 0))})));
+      p: atom.p.map((value, axis) => value + (axis === 2 ? 0 : g.lengths[axis] * (axis === g.axis ? n : column)))})));
     const group = filter => complex(terms.filter(filter));
-    const sum = complex(terms), denominator = 32 * repeats.length;
+    const sum = complex(terms), denominator = 32 * shownCells.length;
     return {g, terms, sum, intensity: (Math.hypot(...sum) / denominator) ** 2,
-      atomic: atoms.map(atom => group(term => term.n === 0 && term.id === atom.id)),
+      atomic: atoms.map(atom => group(term => term.n === 0 && term.column === 0 && term.id === atom.id)),
       molecular: repeats.map(n => group(term => term.n === n)),
       elemental: atoms.map(atom => group(term => term.id === atom.id))};
   }
@@ -68,9 +70,9 @@
   const fmt = (n, digits = 2) => n.toFixed(digits).replace(".", ",");
   const stationId = "fkc-molecule-diffraction";
   const texts = {
-    atoms: ["Was streut?", "Jedes Atom streut. Der Monitor addiert N, O und Cl einer Zelle. Bei Bragg sind die Beiträge für (010) hier fast gleichphasig, für (100) stärker versetzt. Vergleiche die Summen."],
-    elements: ["Gleichartige Atome verfolgen", "N wiederholt sich von Zelle zu Zelle; O und Cl bilden jeweils eigene, verschobene Reihen. Die Netzebenen sind keine Spiegel. Wähle N, O oder Cl, um die entsprechende Reihe zu verfolgen."],
-    cells: ["Bragg und daneben", "Jede Kurve ist der Beitrag eines ganzen Moleküls. Bei Bragg addieren sich die Zellbeiträge gleichphasig. Daneben streuen die Atome weiter; bei der Vergleichsstellung löschen sich diese drei Zellbeiträge in der gewählten Richtung aus."],
+    atoms: ["Was streut?", "Atome streuen, nicht Zellkanten. Das 3×3-Feld ist eine Lage des idealisierten Kristalls, keine gemessene NOCl-Struktur. Der Monitor addiert hier N, O und Cl der mittleren Zelle."],
+    elements: ["Gleichartige Atome verfolgen", "Wähle N, O oder Cl: Das zeigt dieselbe Atomsorte in allen neun Zellen. Bei Bragg sind ihre Beiträge jeweils gleichphasig. N, O und Cl untereinander können phasenverschoben sein. Alle zählen zur Summe."],
+    cells: ["Bragg und daneben", "Jede Kurve summiert drei Zellen einer Lage. Bei Bragg addieren sich die Lagen gleichphasig. Daneben streuen alle Atome weiter. Im gewählten Vergleich löschen sich die drei Lagen in der beobachteten Richtung aus."],
     positions: ["Reflexposition und Zellmaße", "Bei festem λ gilt 2d sin θ = λ für die gewählte Schar. Vergrößere a: (100) und (200) wandern zu kleineren Winkeln; (010) bleibt gleich. Die Marker zeigen berechnete Positionen, keine Pulverdaten."],
     density: ["Von Intensität zur Dichte", "I ∝ |F|²; die Phase fehlt. Grün: 1D-Projektion mit Modellphasen. Orange: gleiche Beträge, aber alle Phasen null. Verschiebe Cl im Rechenmodell: Intensität und Dichte ändern sich, nicht die Reflexposition."]
   };
@@ -88,25 +90,14 @@
       const sphere = this.keep(new T.SphereGeometry(1, 14, 10));
       const bond = this.keep(new T.CylinderGeometry(0.009, 0.009, 1, 8));
       const bondMat = this.keep(new T.MeshBasicMaterial({color: "#a2b4be"}));
-      this.atomMeshes = copies.flatMap(() => atoms.map(atom => {
+      this.atomMeshes = grid.flatMap(() => atoms.map(atom => {
         const obj = new T.Mesh(sphere, this.keep(new T.MeshBasicMaterial({color: atom.color})));
         obj.scale.setScalar(atom.id === "Cl" ? 0.043 : 0.034); this.diagram.add(obj); return obj;
       }));
-      this.bonds = Array.from({length: 6}, () => {
+      this.bonds = Array.from({length: grid.length * 2}, () => {
         const obj = new T.Mesh(bond, bondMat); this.diagram.add(obj); return obj;
       });
-      this.context = [-1, 1].flatMap(column => copies.map(n => {
-        const group = new T.Group(); this.diagram.add(group);
-        const markers = atoms.map(atom => {
-          const obj = new T.Mesh(sphere, this.keep(new T.MeshBasicMaterial({color: atom.color,
-            transparent: true, opacity: 0.38, depthWrite: false})));
-          obj.scale.setScalar(0.027); group.add(obj); return obj;
-        });
-        const links = [0, 1].map(() => {
-          const obj = new T.Mesh(bond, bondMat); group.add(obj); return obj;
-        });
-        return {column, n, group, markers, links};
-      }));
+      this.cellEdges = this.line(16, "#b1c9db", 0.50, true);
       this.planes = Array.from({length: 5}, () => {
         const obj = new T.Mesh(this.keep(new T.PlaneGeometry(1.32, 0.56)), this.keep(new T.MeshBasicMaterial({
           color: "#79e4fb", transparent: true, opacity: 0.16, side: T.DoubleSide, depthWrite: false})));
@@ -133,11 +124,12 @@
       mesh.position.set(...position); parent.add(mesh);
       return {mesh, w, h, ctx: canvas.getContext("2d"), texture, actions: []};
     },
-    line(n, color, opacity) {
+    line(n, color, opacity, segmented = false) {
       const geometry = this.keep(new T.BufferGeometry());
       const attr = new T.BufferAttribute(new Float32Array(n * 3), 3).setUsage(T.DynamicDrawUsage);
       geometry.setAttribute("position", attr);
-      const obj = new T.Line(geometry, this.keep(new T.LineBasicMaterial({color, transparent: opacity < 1, opacity, depthWrite: false})));
+      const Line = segmented ? T.LineSegments : T.Line;
+      const obj = new Line(geometry, this.keep(new T.LineBasicMaterial({color, transparent: opacity < 1, opacity, depthWrite: false})));
       obj.frustumCulled = false; obj.raycast = () => {}; this.diagram.add(obj); return {obj, attr};
     },
     drawSwitch() {
@@ -189,16 +181,14 @@
         const dir = b.clone().sub(a); obj.scale.y = dir.length();
         obj.position.copy(a).lerp(b, 0.5); obj.quaternion.setFromUnitVectors(up, dir.normalize());
       });
-      this.context.forEach(({column, n, group, markers, links}) => {
-        group.visible = !s.single;
-        group.position.set(column * g.lengths[1-g.axis] * scale, n * g.lengths[g.axis] * scale, 0);
-        markers.forEach((obj, i) => obj.position.copy(p3(atoms[i].p)));
-        links.forEach((obj, i) => {
-          const a = markers[0].position, b = markers[i+1].position, dir = b.clone().sub(a);
-          obj.scale.y = dir.length(); obj.position.copy(a).lerp(b, 0.5);
-          obj.quaternion.setFromUnitVectors(up, dir.normalize());
-        });
-      });
+      this.cellEdges.obj.visible = !s.single;
+      const edge = this.cellEdges.attr, dx=g.lengths[1-g.axis]*scale, dy=g.lengths[g.axis]*scale;
+      for(let i=0;i<4;i++){
+        const k=i-1.5;
+        edge.setXYZ(2*i,-1.5*dx,k*dy,-0.045); edge.setXYZ(2*i+1,1.5*dx,k*dy,-0.045);
+        edge.setXYZ(8+2*i,k*dx,-1.5*dy,-0.045); edge.setXYZ(9+2*i,k*dx,1.5*dy,-0.045);
+      }
+      edge.needsUpdate=true;
       this.planes.forEach((plane, i) => {
         plane.visible = !s.single && (g.order === 2 || i > 0 && i < 4);
         const highlighted = atoms.find(atom => atom.id === s.element);
@@ -206,10 +196,10 @@
         plane.material.color.set(s.view === "elements" && highlighted ? highlighted.color : "#79e4fb");
       });
       // The observed direction is fixed by the selected symmetric geometry.
-      this.indicator.position.set(c * 0.88, sn * 0.88, 0);
+      this.indicator.position.set(0.98, sn / c * 0.98, 0);
       this.detector.position.copy(this.indicator.position); this.detector.rotation.y = Math.PI/2;
       this.detector.visible = !s.single;
-      this.indicator.visible = !s.single && g.matched && data.intensity > 0.0001;
+      this.indicator.visible = !s.single && data.intensity > 0.0001;
       this.indicator.scale.setScalar(0.022 + 0.068 * Math.sqrt(data.intensity));
       this.indicator.material.color.set(g.matched ? accent : "#b5a4de");
       this.drawControls(); this.drawDescription(); this.drawGeometry(); this.drawMonitor();
@@ -225,7 +215,7 @@
         if (!on) continue;
         // Incoming k=(cosθ,-sinθ); outgoing k=(cosθ,+sinθ). Outgoing
         // phase on a common wavefront differs by (k_out-k_in)·r.
-        const incoming = 0.60, outgoing = (0.88*c - center.x) / c;
+        const incoming = (center.x + 1.10) / c, outgoing = (0.98 - center.x) / c;
         ray.attr.setXYZ(0, center.x-incoming*c, center.y+incoming*sn, center.z);
         ray.attr.setXYZ(1, center.x, center.y, center.z);
         ray.attr.setXYZ(2, center.x+outgoing*c, center.y+outgoing*sn, center.z);
@@ -250,7 +240,7 @@
         [["atoms", "Atome"], ["elements", "Atomreihen"], ["cells", "Zellbeiträge"], ["positions", "Reflexpositionen"], ["density", "Dichte"]],
         s.view === "density" ? [["moveCl", s.moveCl ? "Cl zurücksetzen" : "Cl verschieben (Dichte)"], ["all", "Alle"]] :
           [["all", "Alle"], ["N", "Nur N"], ["O", "Nur O"], ["Cl", "Nur Cl"]],
-        [["single", s.single ? "Einzelmolekül" : "Kristall"], ["play", s.running ? "Pause" : "Weiter"], ["speed", `${s.speed}×`], ["reset", "Reset"]]
+        [["single", s.single ? "Einzelmolekül" : "3 × 3 Zellen"], ["play", s.running ? "Pause" : "Weiter"], ["speed", `${s.speed}×`], ["reset", "Reset"]]
       ];
       ctx.textAlign = "center"; ctx.font = "bold 24px Arial";
       rows.forEach((row, j) => row.forEach(([id, label], i) => {
@@ -277,7 +267,7 @@
       const cap = this.caption;
       cap.ctx.fillStyle = "#132d40"; cap.ctx.fillRect(0, 0, cap.w, cap.h);
       cap.ctx.fillStyle = ink; cap.ctx.font = "bold 30px Arial";
-      cap.ctx.fillText(s.single ? "NOCl · Einzelmolekül · kein Bragg-Gitter" : `NOCl-Lehrzelle · (${s.family}) · d = ${fmt(g.d)} Å · 2θ = ${fmt(s.angle)}°`, 20, 53, cap.w-40);
+      cap.ctx.fillText(s.single ? "NOCl · Einzelmolekül · kein Bragg-Gitter" : `NOCl · 3 × 3 Zellen · (${s.family}) · d = ${fmt(g.d)} Å · 2θ = ${fmt(s.angle)}°`, 20, 53, cap.w-40);
       cap.texture.needsUpdate = true;
     },
     drawMonitor() {
@@ -297,7 +287,7 @@
           ctx.stroke();
         }
       };
-      const plot = ([re, im], divisor) => t => (re*Math.sin(tau*(t*2-s.time*0.65)) + im*Math.cos(tau*(t*2-s.time*0.65))) / divisor;
+      const plot = ([re, im], divisor) => t => (re*Math.sin(tau*(s.time*0.65-t*2)) + im*Math.cos(tau*(s.time*0.65-t*2))) / divisor;
       if (s.view === "positions") {
         text("Positionen · 2θ · Mo-Kα (0,7107 Å)", 28, 55, accent, 36);
         const x = value => 99 + value / 18 * 850;
@@ -324,21 +314,24 @@
         text("Fraktionelle Koordinate · 16 Fourier-Terme · Modell, nicht Messdaten", 32, 571, ink, 23);
       } else {
         const values = s.view === "atoms" ? data.atomic : s.view === "elements" ? data.elemental : data.molecular;
-        const contributionLabels = s.view === "cells" ? (s.single ? ["Mitte"] : ["Links", "Mitte", "Rechts"]) : atoms.map(a => a.id);
-        const denominator = (s.view === "atoms" || s.single ? 1 : 3) * 32;
+        const contributionLabels = s.view === "cells" ? (s.single ? ["Mitte"] : ["Lage −1", "Lage 0", "Lage +1"]) : atoms.map(a => a.id);
+        const denominator = s.view === "atoms" ? 32 : data.terms.length / 3 * 32;
         const sum = values.reduce(([x,y], [re,im]) => [x+re,y+im], [0,0]);
         text(s.view === "atoms" ? "Atome einer Zelle → Molekülbeitrag" : s.view === "elements" ? "Atomreihen → Gesamtwelle" : "Moleküle mehrerer Zellen → Gesamtwelle", 28, 55, accent, 33);
         values.forEach((value, i) => {
           const y = 78 + i*102, color = atoms[i].color;
           text(contributionLabels[i], 30, y+49, color);
-          graph(144, y, 810, 78, [[plot(value, denominator), color]]);
+          const traces = s.view === "elements" && s.element === contributionLabels[i]
+            ? data.terms.filter(term => term.id === s.element).map(term =>
+              [plot(complex([term]), denominator), "#6d879a"]) : [];
+          graph(144, y, 810, 78, [...traces,[plot(value, denominator), color]]);
         });
         text("Summe", 24, 450, accent);
         graph(144, 390, 810, 110, [[plot(sum, denominator), accent]]);
-        const status = s.single ? "Einzelmolekül: Streuung, kein Bragg-Reflex" : g.matched ? "Bragg-Stellung" : "Neben Bragg · Streuung bleibt";
+        const status = s.single ? "Einzelmolekül: Streuung, kein Bragg-Reflex" : g.matched ? "Bragg-Stellung" : "Neben Bragg · Reststreuung möglich";
         const max = denominator ** 2;
         text(`${status}   ·   I/Iₘₐₓ ≈ ${fmt((sum[0]**2 + sum[1]**2)/max, 3)}`, 28, 550, ink, 26);
-        text("Modellgewichte 7 / 8 / 17 · keine gemessenen Intensitäten", 28, 586, "#aac8d8", 23);
+        text("Idealisierte NOCl-Zellen · Gewichte 7 / 8 / 17 · Fernfeldmodell", 28, 586, "#aac8d8", 23);
       }
       p.texture.needsUpdate = true;
     },

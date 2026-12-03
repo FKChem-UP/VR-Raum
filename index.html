@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" class="fkc-entry-locked">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <title>FKC-VR – Virtuelle Festkörperchemie</title>
 
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=2">
+  <script defer src="./js/room-entry-gate.js?v=1"></script>
 
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
 
@@ -34,7 +35,7 @@
   <script defer src="./js/room-entry.js?v=2"></script>
   <script defer src="./js/atom-plane.js?v=6"></script>
   <script defer src="./js/structure-analysis.js?v=2"></script>
-  <script defer src="./js/hand-menu.js?v=60"></script>
+  <script defer src="./js/hand-menu.js?v=62"></script>
   <script defer src="./js/avatar-profile.js?v=2"></script>
   <script defer src="./js/avatar-model.js?v=7"></script>
   <script defer src="./js/pico-controller-model.js?v=7"></script>
@@ -46,9 +47,9 @@
 
 
   <script defer src="./js/xray-teaching.js?v=7"></script>
-  <script defer src="./js/xray-demo.js?v=17"></script>
+  <script defer src="./js/xray-demo.js?v=18"></script>
   <script defer src="./js/mo-xray-demo.js?v=9"></script>
-  <script defer src="./js/molecule-diffraction.js?v=1"></script>
+  <script defer src="./js/molecule-diffraction.js?v=2"></script>
   <script defer src="./js/molecule-symmetry.js?v=1"></script>
   <script defer src="./js/welcome-demo.js"></script>
 
@@ -61,10 +62,20 @@
   <script defer src="./js/shared-annotations.js?v=3"></script>
   <script defer src="./js/shared-ink.js?v=1"></script>
   <script defer src="./js/multiplayer.js?v=15"></script>
-  <script defer src="./js/app.js?v=23"></script>
+  <script defer src="./js/app.js?v=24"></script>
 </head>
 
 <body>
+  <section id="room-access" aria-labelledby="room-access-title">
+    <form id="room-access-form">
+      <h1 id="room-access-title">FKC-VR · Zugang</h1>
+      <label for="room-access-password">Raumpasswort</label>
+      <input id="room-access-password" type="password" autocomplete="off" required maxlength="128">
+      <button type="submit">Freischalten</button>
+      <p id="room-access-status" role="status"></p>
+      <noscript>Für den Einstieg muss JavaScript aktiviert sein.</noscript>
+    </form>
+  </section>
   <section id="panel" aria-label="Raumwahl und Werkzeuge">
     <div class="panel-heading">
       <h1>FKC-VR</h1>

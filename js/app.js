@@ -1068,15 +1068,12 @@
 
   F.app = app;
 
-  const scene = F.getScene();
-
-  if (scene.hasLoaded) {
-    app.init();
-  } else {
-    scene.addEventListener(
-      "loaded",
-      () => app.init(),
-      {once: true}
-    );
-  }
+  const start = () => {
+    const scene = F.getScene();
+    if (scene.hasLoaded) app.init();
+    else scene.addEventListener("loaded", () => app.init(), {once:true});
+  };
+  if (document.documentElement?.classList.contains("fkc-entry-locked")) {
+    document.addEventListener("fkc-entry-unlocked", start, {once:true});
+  } else start();
 })(window.FKCVR);

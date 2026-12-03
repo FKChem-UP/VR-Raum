@@ -77,7 +77,15 @@
     return [(x * cos - z * sin) * distance, y * distance];
   }
 
-  function angleGuides(beta, radius, width, height, labels = []) {
+  const plateHalfAngle = Math.PI / 3;
+  const plateCenterY = 0.52;
+  function projectPlate(direction, radius, height) {
+    const angle = Math.atan2(direction.x, direction.z), radial = Math.hypot(direction.x, direction.z);
+    if (!radial || Math.abs(angle) > plateHalfAngle + 1e-10) return null;
+    const distance = radius / radial, y = direction.y * distance;
+    return Math.abs(y - plateCenterY) <= height / 2 ? {angle, y, distance} : null;
+  }
+  function angleGuides(beta, radius, width, height, labels = [], plate = false) {
     const sin = Math.sin(beta), cos = Math.cos(beta), segments = [];
     labels.length = 0;
     for (let degrees = 5; degrees <= 85; degrees += 5) {
@@ -86,10 +94,16 @@
       let previous = null, anchor = null, best = Infinity;
       for (let i = 0; i <= 360; i++) {
         const azimuth = i * Math.PI / 180;
-        const p = projectDirection(radial * Math.cos(azimuth), radial * Math.sin(azimuth), axial, sin, cos, radius);
+        const direction = {x:radial*Math.cos(azimuth), y:radial*Math.sin(azimuth), z:axial};
+        const hit = plate && projectPlate(direction, radius, height);
+        const p = plate ? hit && [hit.angle*radius,hit.y-plateCenterY] :
+          projectDirection(direction.x,direction.y,direction.z,sin,cos,radius);
         const inside = p && Math.abs(p[0]) < width / 2 && Math.abs(p[1]) < height / 2;
         if (inside && previous) {
-          segments.push(...previous, -0.018, ...p, -0.018);
+          if (plate) for (const [arc,y] of [previous,p]) {
+            const a=arc/radius, r=radius-0.018;
+            segments.push(r*Math.sin(a),y+plateCenterY,r*Math.cos(a)-radius);
+          } else segments.push(...previous, -0.018, ...p, -0.018);
           // Einmal pro Bogen, möglichst am oberen Bildrand; Rand und Nachbarlabels freihalten.
           const [x, y] = p;
           const score = Math.abs(y - (height / 2 - 0.29));
@@ -111,14 +125,14 @@
   const scanAxis = [0.27, 1, 0.19];
   const detectorAngles = [20, 35, 50, 65, 0];
   const scanModes = {rotation: "Dauerrotation", step: "Schrittaufnahme", detector: "Nur Detektor", crystal: "Nur Kristall", plate: "Starre Photoplatte"};
-  const detectorSizes = {moving: [5.6, 4.6], plate: [12, 5]};
+  const detectorSizes = {moving: [5.6, 4.6], plate: [2*plateHalfAngle*4.7, 5.6]};
   const isRotating = mode => mode === "rotation";
   const photonCounts = {incident: {brems: 28, ka: 10, other: 5}, catcher: {brems: 25, ka: 3, other: 5}, sample: {brems: 3, ka: 7}};
   const apparatus = {position: {x: -3.6, y: 1.5, z: -2.4}, yaw: 106, scale: 0.55};
   function nearestSpot(spots, x, y) {
     let nearest = null, distance = Infinity;
     for (const spot of spots) {
-      const d = Math.hypot(x - spot.position.x, y - spot.position.y);
+      const d = Math.hypot(x - (spot.userData?.detectorX ?? spot.position.x), y - spot.position.y);
       if (d < distance && d <= Math.max(0.13, spot.scale.x * 1.2)) {
         nearest = spot; distance = d;
       }
@@ -143,7 +157,7 @@
     // Schematically combine a local detector blur with angular divergence.
     // The opacity describes peak brightness, not integrated Bragg intensity.
     const scale = lattice === latticeOptions[1] ? 0.45 : 1;
-    return {radius: scale * Math.hypot(0.14, 0.075 * relativeDistance),
+    return {radius: scale * Math.hypot(0.105, 0.14 * relativeDistance),
       opacity: 1 - Math.exp(-0.9 * exposure / relativeDistance ** 2)};
   }
   function scanFrame(mode, time) {
@@ -160,7 +174,7 @@
   }
   F.XrayDemo = {
     projectDirection, angleGuides, scanFrame, scanModes, reflectionTolerance, distances, exposures, spotStyle,
-    beamstop, stopEntrance, blockedByBeamstop, detectorSizes, photonCounts, apparatus, latticeOptions, nearestSpot,
+    beamstop, stopEntrance, blockedByBeamstop, detectorSizes, photonCounts, apparatus, latticeOptions, nearestSpot, projectPlate,
     activate(hit) {
       const demo = hit.xrayDemo;
       if (!demo || !hit.xrayInfo) return false;
@@ -555,9 +569,11 @@
 
       const first = hits.find(hit => !hit.object.userData.reflectionPoint ||
         hit.uv && Math.hypot(hit.uv.x - 0.5, hit.uv.y - 0.5) <= 0.48);
-      if (first?.object === this.detectorFace && this.spots.length) {
+      if (first && (first.object === this.detectorFace || first.object === this.plateFace) && this.spots.length) {
         const local = this.detector.worldToLocal(first.point.clone());
-        const spot = nearestSpot(this.spots, local.x, local.y);
+        const curved = first.object === this.plateFace;
+        const x = curved ? this.detectorRadius*Math.atan2(local.x,local.z+this.detectorRadius) : local.x;
+        const spot = nearestSpot(this.spots, x, local.y);
         if (spot) return {...first, object: spot};
       }
       return first || null;
@@ -882,7 +898,9 @@
 
     setAngleGrid: function (visible) {
       this.angleGrid = visible;
-      this.detectorGuides.visible = this.detectorLabels.visible = visible && !this.lastMoving;
+      this.detectorGuides.visible = visible && !this.lastMoving;
+      this.detectorLabels.visible = this.detectorGuides.visible && this.scanMode !== "plate";
+      if(this.plateLabels)this.plateLabels.visible = this.detectorGuides.visible && this.scanMode === "plate";
     },
 
     restart: function () {
@@ -911,13 +929,27 @@
       this.detectorHousing.scale.set(w + 0.18, h + 0.18, 1);
       this.detectorFace.scale.set(w, h, 1);
       this.detectorLabels.scale.set(w, h, 1);
+      this.updatePlateSurface();
       this.detectorInfo.title = this.scanMode === "plate" ? "Starre Photoplatte" : "Beweglicher Flächendetektor";
       this.detectorInfo.text = (this.scanMode === "plate"
-        ? "Die Platte bleibt bei 0°. Pro Bild wird genau eine ruhende Kristallstellung belichtet. Vor dem Weiterdrehen wird das Bild gelöscht. Der Beamstop schützt das Zentrum. "
+        ? "Die starre Lehrplatte umfasst horizontal 120° um den Kristall. Pro Bild wird eine ruhende Kristallstellung belichtet; vor dem Weiterdrehen wird gelöscht. Der Beamstop schützt das Zentrum. "
         : `${F.XrayTeaching.instrument.name}: euer Messbeispiel nutzt ${F.XrayTeaching.instrument.detector} (${F.XrayTeaching.instrument.pixelsPerMm.toFixed(2).replace(".",",")} Pixel/mm, ca. 75 µm Pixelabstand) bei 60 mm. Die Simulation bildet das Pixelraster nicht nach. `) +
         "Reflex anklicken: Strahl, Netzebenen und Winkel verfolgen. Erneut klicken zum Abwählen. " +
         "Helligkeit und Fleckgröße sind schematisch. Die 2θ-Bögen zeigen Winkel, keine Pulverringe.";
       this.guideAngle = undefined;
+    },
+
+    updatePlateSurface: function () {
+      if(!this.plateFace)return;
+      const active=this.scanMode === "plate", r=this.detectorRadius, h=this.detectorHeight;
+      this.detectorHousing.visible=this.detectorFace.visible=!active;
+      this.plateFace.visible=active;
+      this.plateFace.scale.set(r,h,r);
+      this.plateFace.position.set(0,plateCenterY,-r);
+      const labelRadius=r-0.023;
+      this.plateLabels.scale.set(labelRadius,h,labelRadius);
+      this.plateLabels.position.copy(this.plateFace.position);
+      if(active)this.detectorWidth=2*plateHalfAngle*r;
     },
 
     nextFrame: function () {
@@ -947,6 +979,7 @@
       if (!distances.includes(distance) || distance === this.detectorDistance) return;
       this.detectorDistance = distance;
       this.detectorRadius = referenceRadius * distance / 60;
+      this.updatePlateSurface();
       this.rebuildExposure();
     },
 
@@ -1194,7 +1227,8 @@
       const theta = Math.asin(lambdaNm / (2 * graphiteD));
 
       this.alpha = -2 * theta; // Abzweig zur Innenseite der Lehrfläche.
-      this.mono = vec(0, 0, 3);
+      const monoZ=4.2;
+      this.mono = vec(0, 0, monoZ);
 
       this.beamDirection = vec(
         Math.sin(this.alpha), 0, Math.cos(this.alpha)
@@ -1215,11 +1249,11 @@
         "Darstellung Mo-Kα aus. Eine übliche Graphitoptik kann beide Linien durchlassen; " +
         "eine auf Kα₁ ausgelegte Optik kann Kα₂ unterdrücken. „α₁/α₂-Splitting“ bei der " +
         "Integration berücksichtigt bei Bedarf beide Wellenlängen – es trennt sie nicht in der Röhre.",
-        vec(-0.55, 0.95, 3),
+        vec(-0.55, 0.95, monoZ),
         [graphite]
       );
 
-      const catcherZ = 5.2;
+      const catcherZ = monoZ + 2.2;
       this.line(this.mono, vec(0, 0, catcherZ - 0.11), 0xffa655, this.model, 0.8);
       const catcher = this.box(
         [0.45, 0.85, 0.22],
@@ -1231,7 +1265,7 @@
         "Strahlfänger am Monochromator",
         "Der Strahlfänger absorbiert geradlinig weiterlaufende " +
         "Strahlung, die vom Monochromator nicht in die gezeigte " +
-        "Messrichtung ausgewählt wurde.",
+        "Messrichtung ausgewählt wurde. Auch etwas grünes Mo-Kα läuft hier geradeaus: Das Modell nimmt keine vollständige Umlenkung an. Die Kugelzahlen sind keine Messwerte.",
         vec(-0.55, 0.6, catcherZ),
         [catcher]
       );
@@ -1265,7 +1299,7 @@
       this.model.add(label);
 
       const collimatorCenter = this.mono.clone()
-        .addScaledVector(this.beamDirection, 1.65);
+        .addScaledVector(this.beamDirection, 2.6);
 
       const shape = new T.Shape();
       shape.absarc(0, 0, 0.28, 0, Math.PI * 2, false);
@@ -1295,14 +1329,13 @@
       this.addInfo(
         "Kollimator",
         "Der Kollimator begrenzt den Strahlquerschnitt und die " +
-        "Divergenz. Er fokussiert und verstärkt die Strahlung nicht. " +
-        "Im Cu-CIF steht „1.2 mm, 0.6 diameter“; die dargestellte Öffnung ist nicht maßstabsgetreu.",
+        "Divergenz. Er fokussiert und verstärkt die Strahlung nicht. Die dargestellte Öffnung ist nicht maßstabsgetreu.",
         collimatorCenter.clone().add(vec(0.55, 0.65, 0)),
         [collimator]
       );
 
       this.samplePosition = this.mono.clone()
-        .addScaledVector(this.beamDirection, 4.4);
+        .addScaledVector(this.beamDirection, 6.1);
 
       this.line(this.mono, this.samplePosition, this.colors.ka, this.model, 0.5);
       addPhotons(this.mono, this.samplePosition, photonCounts.sample);
@@ -1452,11 +1485,21 @@
       this.detectorLabels.raycast = () => {};
       this.detector.add(this.detectorLabels);
 
+      const curve = this.trackGeometry(new T.CylinderGeometry(1,1,1,64,1,true,-plateHalfAngle,2*plateHalfAngle));
+      this.plateFace = new T.Mesh(curve, this.trackMaterial(new T.MeshBasicMaterial({color:0x142336,side:T.DoubleSide})));
+      const curvedLabels = curve.clone(); this.trackGeometry(curvedLabels);
+      const uv = curvedLabels.attributes.uv;
+      for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));
+      this.plateLabels = new T.Mesh(curvedLabels,this.trackMaterial(new T.MeshBasicMaterial({map:texture,transparent:true,
+        side:T.BackSide,depthWrite:false,toneMapped:false})));
+      this.plateLabels.raycast = () => {}; this.plateLabels.renderOrder=1;
+      this.detector.add(this.plateFace,this.plateLabels);
+
       this.detectorInfo = this.addInfo(
         "Beweglicher Flächendetektor",
         "",
         vec(0, 0, 0),
-        [this.detectorHousing, this.detectorFace]
+        [this.detectorHousing, this.detectorFace, this.plateFace]
       );
       this.resizeDetector();
 
@@ -1711,7 +1754,12 @@
           continue;
         }
 
-        const denominator = point.direction.dot(this.normal);
+        const curved = this.scanMode === "plate";
+        const plateHit = curved && projectPlate(point.direction,this.detectorRadius,this.detectorHeight);
+        if(plateHit){
+          point.hit=true;point.distance=plateHit.distance;point.x=plateHit.angle*this.detectorRadius;point.y=plateHit.y;
+        }
+        const denominator = curved ? 0 : point.direction.dot(this.normal);
 
         if (denominator > 0) {
           const distance = this.detectorRadius / denominator;
@@ -1738,7 +1786,12 @@
             this.spotGeometry, this.spotMaterial
           );
 
-          spot.position.set(point.x, point.y, -0.028);
+          if(plateHit){
+            const a=plateHit.angle,r=this.detectorRadius-0.028;
+            spot.position.set(r*Math.sin(a), point.y, r*Math.cos(a)-this.detectorRadius);
+            spot.rotation.y=a;
+            spot.userData.detectorX=point.x;
+          }else spot.position.set(point.x, point.y, -0.028);
           spot.userData.reflectionPoint = {key: point.key, g: point.g, direction: point.direction.clone(), distance: point.distance};
           spot.userData.exposedAt = this.time;
           spot.scale.setScalar(style.radius);
@@ -1794,20 +1847,23 @@
       this.lastMoving = moving;
 
       const beta = T.MathUtils.degToRad(degrees);
+      const curved = this.scanMode === "plate";
       if (!moving && (degrees !== this.guideAngle || this.detectorRadius !== this.guideRadius)) {
         const geometry = this.detectorGuides.geometry;
         const labels = [];
         // Beim Winkelwechsel darf Three.js den bisherigen GPU-Puffer freigeben.
         geometry.dispose();
         geometry.setAttribute("position", new T.Float32BufferAttribute(
-          angleGuides(beta, this.detectorRadius, this.detectorWidth, this.detectorHeight, labels), 3
+          angleGuides(beta, this.detectorRadius, this.detectorWidth, this.detectorHeight, labels, curved), 3
         ));
         geometry.computeBoundingSphere();
         this.drawDetectorLabels(labels);
         this.guideAngle = degrees;
         this.guideRadius = this.detectorRadius;
       }
-      this.detectorGuides.visible = this.detectorLabels.visible = this.angleGrid && !moving;
+      this.detectorGuides.visible = this.angleGrid && !moving;
+      this.detectorLabels.visible = this.detectorGuides.visible && !curved;
+      this.plateLabels.visible = this.detectorGuides.visible && curved;
 
       this.normal.set(Math.sin(beta), 0, Math.cos(beta));
       this.horizontal.set(Math.cos(beta), 0, -Math.sin(beta));
@@ -1824,7 +1880,7 @@
         .applyAxisAngle(this.axisY, this.alpha)
         .add(this.samplePosition);
 
-      this.localPosition.y += this.detectorHeight / 2 + 0.31;
+      this.localPosition.y += this.detectorHeight / 2 + 0.31 + (curved ? plateCenterY : 0);
       this.detectorInfo.marker.position.copy(this.localPosition);
 
       const rotating = isRotating(this.scanMode);

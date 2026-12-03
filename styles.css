@@ -12,6 +12,31 @@ body {
   display: none !important;
 }
 
+.fkc-entry-locked body > :not(#room-access) { visibility: hidden; }
+
+#room-access {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: grid;
+  place-items: center;
+  background: #edf0ed;
+  color: #173527;
+}
+
+#room-access-form {
+  display: grid;
+  gap: 12px;
+  width: min(26rem, calc(100vw - 5rem));
+  padding: 1.75rem;
+  border: 1px solid #a9bcae;
+  border-radius: 12px;
+  background: #fff;
+}
+
+#room-access-form input,
+#room-access-form button { padding: 10px; font-size: 1rem; }
+
 #panel {
   position: fixed;
   top: 12px;

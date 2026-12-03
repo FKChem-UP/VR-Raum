@@ -21,6 +21,7 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/xray-demo.js"), "
     normalize() { const r = this.length(); this.x /= r; this.y /= r; this.z /= r; return this; }
   }, Mesh: class {
     position = {set(...values) { this.values = values; }};
+    rotation = {};
     scale = {setScalar() {}};
     userData = {};
   }}, registerComponent(name, spec) { components[name] = spec; }}
@@ -137,7 +138,13 @@ for (const [key, count] of Object.entries(photonCounts.incident)) {
   assert.equal((photonCounts.catcher[key] || 0) + (photonCounts.sample[key] || 0), count);
 }
 assert.deepEqual(Array.from(detectorSizes.moving), [2 * 2.8, 2 * 2.3]);
-assert.ok(detectorSizes.plate[0] > detectorSizes.moving[0] * 2);
+assert.ok(detectorSizes.plate[1] > detectorSizes.moving[1]);
+const {projectPlate} = F.XrayDemo;
+const rayAt = angle => ({x:Math.sin(angle),y:0,z:Math.cos(angle)});
+assert.equal(projectPlate(rayAt(Math.PI/3),4.7,5.6).distance,4.7);
+assert.equal(projectPlate(rayAt(Math.PI/3+0.01),4.7,5.6),null);
+assert.ok(projectPlate({x:0,y:0.7,z:1},4.7,5.6));
+assert.equal(projectPlate({x:0,y:-0.7,z:1},4.7,5.6),null);
 const edge = projectDirection(Math.sin(Math.PI / 4), 0, Math.cos(Math.PI / 4), 0, 1, 4.7)[0];
 assert.ok(edge > detectorSizes.moving[0] / 2 && edge < detectorSizes.plate[0] / 2);
 const v = (x, y, z) => ({x, y, z, dot(other) { return this.x*other.x + this.y*other.y + this.z*other.z; },
@@ -150,6 +157,7 @@ const projection = {...components["fkc-xray-demo"], reflections: [wideRay, cente
   detectorDistance: 60, detectorRadius: 4.7, exposure: 1, spotMaterial: {}, detector: {add() {}},
   spots: [], frameHits: new Set(), reflectionDisplays: [], reflectionParticles: {}};
 for (const size of ["moving", "plate"]) {
+  projection.scanMode = size === "plate" ? "plate" : "rotation";
   [projection.detectorWidth, projection.detectorHeight] = detectorSizes[size];
   projection.projectReflections(false);
   assert.equal(centerRay.hit, false, "Beamstop schattet das Zentrum in beiden Modi ab");
@@ -192,8 +200,8 @@ Object.assign(control, {detectorHousing: {scale: scale()}, detectorFace: {scale:
   detectorLabels: {scale: scale()}, detectorInfo: {}, guideAngle: 0});
 control.setScanMode("plate");
 assert.equal(control.detectorInfo.title, "Starre Photoplatte");
-assert.deepEqual(control.detectorFace.scale.values, [12, 5, 1]);
-assert.deepEqual(control.detectorLabels.scale.values, [12, 5, 1]);
+assert.deepEqual(control.detectorFace.scale.values, [...detectorSizes.plate, 1]);
+assert.deepEqual(control.detectorLabels.scale.values, [...detectorSizes.plate, 1]);
 assert.equal(control.guideAngle, undefined);
 control.nextFrame();
 control.showZeroAngle();
@@ -225,8 +233,7 @@ grid.gTemp = new Vector(); grid.outTemp = new Vector();
 const countVisible = () => {
   grid.calculateReflections(0);
   return grid.reflections.filter(({direction: d}) => {
-    const p = projectDirection(d.x, d.y, d.z, 0, 1, 4.7);
-    return p && Math.abs(p[0]) < 6 && Math.abs(p[1]) < 2.5 && !blockedByBeamstop(d);
+    return projectPlate(d,4.7,detectorSizes.plate[1]) && !blockedByBeamstop(d);
   }).length;
 };
 const few = countVisible();

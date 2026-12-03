@@ -27,7 +27,13 @@ for (const family of ["100", "010", "200"]) {
   command(state, family);
   const matched = contributions(state);
   assert.equal(matched.g.matched, true);
-  for (const row of matched.elemental) assert.ok(Math.hypot(...row) > 20);
+  assert.equal(matched.terms.length, 27);
+  assert.equal(new Set(matched.terms.map(t=>`${t.n},${t.column}`)).size,9);
+  for (const [i,row] of matched.elemental.entries()) assert.ok(Math.abs(Math.hypot(...row) - 9*[7,8,17][i]) < 1e-8);
+  assert.equal(Math.hypot(...matched.atomic[0]),7);
+  for (const term of matched.terms) {
+    assert.equal(term.p[1-matched.g.axis], matched.terms.find(t=>t.id===term.id&&t.n===0&&t.column===0).p[1-matched.g.axis]+term.column*matched.g.lengths[1-matched.g.axis]);
+  }
   command(state, "off");
   const off = contributions(state);
   assert.equal(off.g.matched, false);

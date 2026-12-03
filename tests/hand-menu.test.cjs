@@ -277,7 +277,9 @@ for (const [id, component, label] of [["fkc-welcome-experiment", "fkc-welcome-de
   } else {
     press("Nur Detektor"); assert.equal(demo.scanMode, "detector");
     press("Nur Kristall"); assert.equal(demo.scanMode, "crystal");
+    demo.paused = true;
     press("40 mm"); assert.equal(demo.detectorDistance, 40);
+    assert.equal(demo.paused,false);
     press("Zelle: a = 12 Å"); assert.equal(demo.lattice, 12);
     press("0,2 s"); assert.equal(demo.exposure, 0.2);
     press("Nächstes Bild (pausiert)"); assert.equal(calls.at(-1), "frame");

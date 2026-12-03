@@ -508,7 +508,7 @@
             tile("Zur Röntgenapparatur", () => { demo.setActive(false); this.page = "model"; })], true);
           row(["100", "010", "200"].map(id => action(id, `(${id})`, s.family === id)), true);
           row([action("bragg", "Bragg-Stellung"), action("off", "Daneben"), action("cell", s.cell ? "a = 7 Å" : "a = 5 Å")], true);
-          row([action("minus", "−0,5°"), action("plus", "+0,5°"), action("single", s.single ? "Einzelmolekül" : "Kristall")], true);
+          row([action("minus", "−0,5°"), action("plus", "+0,5°"), action("single", s.single ? "Einzelmolekül" : "3 × 3 Zellen")], true);
           row([action("atoms", "Atome", s.view === "atoms"), action("elements", "Atomreihen", s.view === "elements"),
             action("cells", "Zellbeiträge", s.view === "cells")], true);
           row([action("positions", "Reflexpositionen", s.view === "positions"), action("density", "Dichte", s.view === "density")], true);
@@ -517,6 +517,13 @@
           this.texture.needsUpdate = true; return;
         }
         const nacl = component === "fkc-welcome-demo";
+        const change = action => () => {
+          action();
+          if (!nacl) {
+            if (!demo.shown) demo.setShown(true);
+            if (demo.shown) demo.paused = false;
+          }
+        };
         row([tile("‹ Zurück", () => { this.page = this.demoReturn || "model"; })], true);
         row([tile(demo.paused ? "Start / Weiter" : "Pause", () => {
           if (!demo.shown) demo.setShown(true);
@@ -525,30 +532,30 @@
         }), tile("Zum Anfang (pausiert)", () => demo.restart())], true);
         if (nacl) text("Abspieltempo");
         row([0.5, 1, 2].map(speed => tile(`${String(speed).replace(".", ",")}×`,
-          () => demo.el.setAttribute(component, "speed", speed), demo.data.speed === speed)), true);
+          change(() => demo.el.setAttribute(component, "speed", speed)), demo.data.speed === speed)), true);
         if (nacl) {
           row([tile("Nächste Phase", () => demo.nextPhase()), tile(
             demo.playDirection > 0 ? "Richtung: Salzprobe" : "Richtung: Elementarzelle", () => demo.reverseDirection())], true);
           row([tile(`Wiederholen: ${demo.loop ? "an" : "aus"}`, () => { demo.loop = !demo.loop; }, demo.loop)], true);
         } else {
-          text(demo.scanMode === "plate" ? "Photoplatte bei 0° · eine Kristalllage je Bild" : demo.scanMode === "rotation" ?
+          text(demo.scanMode === "plate" ? "Photoplatte · 120° · eine Kristalllage je Bild" : demo.scanMode === "rotation" ?
             "Dauerrotation · Detektor fährt zwischen den Bildern" : "Schrittmodus · während des Frames stehen beide Achsen");
           const modes = Object.entries(F.XrayDemo.scanModes).map(([id, label]) =>
-            tile(id === "plate" ? "Photoplatte" : label, () => demo.setScanMode(id), demo.scanMode === id));
+            tile(id === "plate" ? "Photoplatte" : label, change(() => demo.setScanMode(id)), demo.scanMode === id));
           row(modes.slice(0, 3), true); row(modes.slice(3), true);
           row([tile("Nächstes Bild (pausiert)", () => demo.nextFrame()),
             ...(demo.scanMode === "plate" ? [] : [tile("Detektorzentrum auf 0°", () => demo.showZeroAngle())])], true);
           row(F.XrayDemo.latticeOptions.map(value => tile(`Zelle: a = ${value} Å`,
-            () => demo.setLattice(value), demo.lattice === value)), true);
+            change(() => demo.setLattice(value)), demo.lattice === value)), true);
           row(F.XrayDemo.distances.map(distance => tile(`${distance} mm`,
-            () => demo.setDetectorDistance(distance), demo.detectorDistance === distance)), true);
+            change(() => demo.setDetectorDistance(distance)), demo.detectorDistance === distance)), true);
           text("Belichtungszeit · Helligkeit im Modell");
           row(F.XrayDemo.exposures.map(seconds => tile(`${String(seconds).replace(".", ",")} s`,
-            () => demo.setExposure(seconds), demo.exposure === seconds)), true);
+            change(() => demo.setExposure(seconds)), demo.exposure === seconds)), true);
           row([tile(demo.explanations ? "i-Markierungen ausblenden" : "i-Markierungen einblenden",
             () => demo.setExplanations(!demo.explanations), demo.explanations), tile("Info schließen", () => demo.clearInformation())], true);
           row([tile(demo.shown ? "Demo ausblenden" : "Demo einblenden", () => demo.setShown(!demo.shown)),
-            tile(`Winkelraster: ${demo.angleGrid ? "an" : "aus"}`, () => demo.setAngleGrid(!demo.angleGrid), demo.angleGrid)], true);
+            tile(`Winkelraster: ${demo.angleGrid ? "an" : "aus"}`, change(() => demo.setAngleGrid(!demo.angleGrid)), demo.angleGrid)], true);
         }
         if (nacl) row([tile(demo.shown ? "Demo ausblenden" : "Demo einblenden", () => demo.setShown(!demo.shown))], true);
         this.texture.needsUpdate = true;
