@@ -64,7 +64,7 @@
     // Behind the collimator from the central teaching position, off the beam path.
     const shift = new T.Vector3(0, 0, -2.8).applyAxisAngle(demo.axisY, -demo.el.object3D.rotation.y);
     const position = demo.mono.clone().addScaledVector(demo.beamDirection, 1.65).add(shift);
-    position.y = 0.25;
+    position.y = 2.4;
     const {ctx, texture} = board(demo, 1024, 560, 4.4, position.toArray(), true, -demo.el.object3D.rotation.y);
     ctx.fillStyle = "#102738"; ctx.fillRect(0, 0, 1024, 560);
     text(ctx, "Was wählt der Graphit-Monochromator aus?", 22, 52, 42);

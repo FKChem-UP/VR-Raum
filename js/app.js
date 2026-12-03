@@ -528,6 +528,7 @@
         if (this.hit.type === "action") {
           if (F.XrayDemo?.activate(this.hit)) return;
           if (F.MoXray?.activate(this.hit)) return;
+          if (F.MoleculeDiffraction?.activate(this.hit)) return;
           const lesson = this.hit.el.components["fkc-ybco-lesson"];
           if (lesson) {
             if (!F.Menu?.opened && !this.fkcLessonPress) {
@@ -818,6 +819,7 @@
         if (hit.type === "action") {
           if (F.XrayDemo?.activate(hit)) return;
           if (F.MoXray?.activate(hit)) return;
+          if (F.MoleculeDiffraction?.activate(hit)) return;
           const lesson=hit.el.components["fkc-ybco-lesson"];
           if(lesson){
             if(!F.Menu?.opened)lesson.click(hit.uv,{now:performance.now()});

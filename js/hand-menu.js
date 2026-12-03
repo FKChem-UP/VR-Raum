@@ -35,6 +35,8 @@
 
   function roomDemo() {
     if (F.Tutorial?.active) return null;
+    const molecule = F.MoleculeDiffraction?.get();
+    if (molecule?.active) return {demo: molecule, component: "fkc-molecule-diffraction", label: "NOCl · Beugungsanimation"};
     for (const [id, component, label] of [["fkc-welcome-experiment", "fkc-welcome-demo", "NaCl-Demo"],
       ["fkc-xray-experiment", "fkc-xray-demo", "Röntgendemo"]]) {
       const el = document.getElementById(id);
@@ -291,7 +293,9 @@
         structure && structure.mode, structure?.contactDepth, model.fkcStyle, F.Measure && F.Measure.enabled,
         F.Measure && F.Measure.mode, this.el.components["fkc-measurements"]?.saved?.length,
         !!demo, demo?.paused, demo?.shown, demo?.data.speed, demo?.loop, demo?.playDirection, demo?.explanations,
-        demo?.scanMode, demo?.detectorDistance, demo?.exposure, demo?.angleGrid, demo?.lattice,
+         demo?.scanMode, demo?.detectorDistance, demo?.exposure, demo?.angleGrid, demo?.lattice,
+         demo?.state?.family, demo?.state?.view, demo?.state?.angle, demo?.state?.cell,
+         demo?.state?.running, demo?.state?.speed, demo?.state?.single, demo?.state?.element,
         this.hoverIndex, this.pressedIndex,
         F.HandMenu.size, model.fkcBondColorMode, model.fkcBondColor, model.fkcBondThickness, model.fkcHydrogenThickness, F.StructureAnalysis?.revision,
         environment && environment.enabled, environment && environment.radius,
@@ -497,6 +501,21 @@
       const tile = (label, action, selected=false, cueId=null) => ({kind:"plain", label, action, selected, cueId});
       if (availableDemo && this.page === "demo") {
         const {demo, component} = availableDemo;
+        if (component === "fkc-molecule-diffraction") {
+          const s = demo.state;
+          const action = (id, label, selected) => tile(label, () => demo.control(id), selected);
+          row([tile("‹ Zurück", () => { this.page = this.demoReturn || "model"; }),
+            tile("Zur Röntgenapparatur", () => { demo.setActive(false); this.page = "model"; })], true);
+          row(["100", "010", "200"].map(id => action(id, `(${id})`, s.family === id)), true);
+          row([action("bragg", "Bragg-Stellung"), action("off", "Daneben"), action("cell", s.cell ? "a = 7 Å" : "a = 5 Å")], true);
+          row([action("minus", "−0,5°"), action("plus", "+0,5°"), action("single", s.single ? "Einzelmolekül" : "Kristall")], true);
+          row([action("atoms", "Atome", s.view === "atoms"), action("elements", "Atomreihen", s.view === "elements"),
+            action("cells", "Zellbeiträge", s.view === "cells")], true);
+          row([action("positions", "Reflexpositionen", s.view === "positions"), action("density", "Dichte", s.view === "density")], true);
+          row(["all", "N", "O", "Cl"].map(id => action(id, id === "all" ? "Alle" : `Nur ${id}`, s.element === id)), true);
+          row([action("play", s.running ? "Pause" : "Weiter"), action("speed", `${s.speed}×`), action("reset", "Reset")], true);
+          this.texture.needsUpdate = true; return;
+        }
         const nacl = component === "fkc-welcome-demo";
         row([tile("‹ Zurück", () => { this.page = this.demoReturn || "model"; })], true);
         row([tile(demo.paused ? "Start / Weiter" : "Pause", () => {
@@ -536,11 +555,15 @@
         return;
       }
       if (availableDemo && !animation && (this.page === "model" || roomDrawing && this.page !== "settings")) {
-        row([tile(availableDemo.label, () => {
+        const demoButton = tile(availableDemo.label, () => {
           this.demoReturn = this.page;
           this.demo = availableDemo.demo;
           this.page = "demo";
-        })], true);
+        });
+        const molecule = F.MoleculeDiffraction?.get();
+        row(molecule && !molecule.active ? [demoButton, tile("NOCl · Beugung", () => {
+          molecule.setActive(true); this.demoReturn = this.page; this.demo = molecule; this.page = "demo";
+        })] : [demoButton], true);
       }
       if(this.page==="analysis" && F.StructureAnalysis?.state){
         const tool=F.StructureAnalysis,state=tool.state;

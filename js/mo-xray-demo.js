@@ -305,13 +305,20 @@
     },
 
     tick(time, delta) {
-      if (this.paused) return;
+      if (this.paused || this.group?.visible === false) return;
       this.clock += Math.min(delta || 0, 100);
       if (this.clock >= duration) {
         this.clock %= duration;
         if (this.auto) { this.mode = modes[(modes.indexOf(this.mode) + 1) % modes.length]; this.refresh(); }
       }
       this.renderFrame();
+    },
+
+    setTeachingVisible(visible) { this.group.visible = visible; },
+
+    updatePlacement(plate) {
+      this.el.object3D.position.set(plate ? 2.70 : 1.45, 1.55, plate ? 3.55 : 2.35);
+      this.el.object3D.rotation.y = (plate ? -143 : -148) * Math.PI / 180;
     },
 
     remove() {
@@ -332,7 +339,7 @@
   F.RoomBuilder.build = function (parent, config, rooms) {
     const result = buildRoom.call(this, parent, config, rooms);
     if (config.id === "vorlesung-5") {
-      const station = F.create("a-entity", {id: "fkc-mo-xray-station", class: "vr-action", position: "2.70 1.55 3.55", rotation: "0 -143 0"}, parent);
+      const station = F.create("a-entity", {id: "fkc-mo-xray-station", class: "vr-action", position: "1.45 1.55 2.35", rotation: "0 -148 0"}, parent);
       station.setAttribute("fkc-mo-xray", "");
     }
     return result;

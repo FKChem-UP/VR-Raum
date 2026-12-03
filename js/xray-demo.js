@@ -834,6 +834,7 @@
     },
 
     setShown: function (value) {
+      if (value && F.MoleculeDiffraction?.get()?.active) return;
       this.shown = Boolean(value);
       this.model.visible = this.shown;
 
@@ -889,6 +890,7 @@
       if (!Object.hasOwn(scanModes, mode) || mode === this.scanMode) return;
       const changeSize = (mode === "plate") !== (this.scanMode === "plate");
       this.scanMode = mode;
+      document.getElementById("fkc-mo-xray-station")?.components?.["fkc-mo-xray"]?.updatePlacement(mode === "plate");
       if (changeSize) this.resizeDetector();
       this.restart();
     },
@@ -1164,6 +1166,18 @@
       );
     },
 
+    partLabel: function (text, position) {
+      const canvas = document.createElement("canvas"); canvas.width = 512; canvas.height = 80;
+      const ctx = canvas.getContext("2d");
+      ctx.font = "bold 49px Arial"; ctx.textAlign = "center"; ctx.lineJoin = "round";
+      ctx.strokeStyle = "#102738"; ctx.lineWidth = 7; ctx.strokeText(text, 256, 57, 492);
+      ctx.fillStyle = "#ffffff"; ctx.fillText(text, 256, 57, 492);
+      const map = new T.CanvasTexture(canvas); this.textures.add(map);
+      const sprite = new T.Sprite(this.trackMaterial(new T.SpriteMaterial({map, transparent: true, depthWrite: false, toneMapped: false})));
+      sprite.scale.set(2.35, 0.37, 1); sprite.position.copy(position); sprite.raycast = () => {};
+      this.model.add(sprite); return sprite;
+    },
+
     buildBeamPath: function () {
       const lambdaNm = this.data.wavelength * 0.1;
       const graphiteD = 0.3354;
@@ -1179,7 +1193,7 @@
       const graphite = this.box(
         [0.07, 1.2, 1.55],
         this.mono,
-        this.material(0x596576)
+        this.material(0x7991a9, {transparent: true, opacity: 0.36, depthWrite: false})
       );
 
       graphite.rotation.y = -theta;
@@ -1196,6 +1210,7 @@
       );
 
       const catcherZ = 5.2;
+      this.line(this.mono, vec(0, 0, catcherZ - 0.11), 0xffa655, this.model, 0.8);
       const catcher = this.box(
         [0.45, 0.85, 0.22],
         vec(0, 0, catcherZ),
@@ -1210,6 +1225,10 @@
         vec(-0.55, 0.6, catcherZ),
         [catcher]
       );
+      this.partLabel("W-Kathode", vec(-4.75, 1.03, 0));
+      this.partLabel("Mo-Anode", vec(0, 1.24, 0));
+      this.partLabel("Graphit-Monochromator", vec(0, 1.46, 3));
+      this.partLabel("Strahlfänger", vec(0.25, 0.9, catcherZ));
 
       // Gleichmäßig versetzte Zeitphasen, aber dieselbe gerade Bahn für alle Farben.
       const addPhotons = (start, end, counts) => {
@@ -1277,6 +1296,9 @@
 
       this.samplePosition = this.mono.clone()
         .addScaledVector(this.beamDirection, 4.4);
+      this.partLabel("Kollimator", collimatorCenter.clone().add(vec(-0.38, 1.12, 0)));
+      this.partLabel("Einkristall", this.samplePosition.clone().add(vec(-0.30, 0.86, 0)));
+      this.partLabel("Beamstop", this.samplePosition.clone().addScaledVector(this.beamDirection, beamstop.center).add(vec(-0.35, 0.73, 0)));
 
       this.line(this.mono, this.samplePosition, this.colors.ka, this.model, 0.5);
       addPhotons(this.mono, this.samplePosition, photonCounts.sample);
@@ -1433,6 +1455,7 @@
         [this.detectorHousing, this.detectorFace]
       );
       this.resizeDetector();
+      this.detectorName = this.partLabel("Detektor / Photoplatte", vec(0, 0, 0));
 
       const diffractionInfo = this.addInfo(
         "Gebeugte Strahlung",
@@ -1791,6 +1814,7 @@
 
       this.localPosition.y += this.detectorHeight / 2 + 0.31;
       this.detectorInfo.marker.position.copy(this.localPosition);
+      this.detectorName.position.copy(this.localPosition).add(vec(0, 0.33, 0));
 
       const rotating = isRotating(this.scanMode);
       if (moving && this.scanMode !== "detector" && !rotating) {
