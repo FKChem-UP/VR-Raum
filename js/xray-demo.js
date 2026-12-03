@@ -248,7 +248,7 @@
       this.explanations = true;
       this.removed = false;
       this.scanMode = "rotation";
-      this.detectorDistance = 60;
+      this.detectorDistance = F.XrayTeaching.instrument.distance;
       this.lattice = this.data.lattice;
       this.exposure = 1;
       this.lastFrame = -1;
@@ -304,7 +304,7 @@
       };
 
       this.particleGeometry = this.trackGeometry(
-        new T.SphereGeometry(0.045, 8, 6)
+        new T.SphereGeometry(0.031, 8, 6)
       );
 
       this.buildTube();
@@ -315,7 +315,6 @@
       this.buildInfoPanel();
       this.angleGrid = true;
       this.inspector = F.XrayTeaching.selection(this);
-      F.XrayTeaching.spectra(this);
       F.XrayTeaching.frameBoard(this);
 
       this.updateFrame(true);
@@ -503,6 +502,17 @@
       face.position.z = 0.12;
       entry.marker.add(core, face);
       entry.markerFace = face;
+      const names = {"W-Glühkathode (−)":"W-Kathode", "Mo-Anode (+)":"Mo-Anode",
+        "Graphit-Monochromator":"Graphitoptik", "Strahlfänger am Monochromator":"Strahlfänger",
+        "Kollimator":"Kollimator", "Rotierender Einkristall":"Einkristall", "Beamstop":"Beamstop",
+        "Beweglicher Flächendetektor":"Detektor", "Austrittsfenster":"Austrittsfenster"};
+      if (names[title]) {
+        const label = this.partLabel(names[title], vec(0, 0.24, 0.025));
+        label.scale.set(1.56, 0.244, 1);
+        entry.marker.add(label);
+        const link = this.line(vec(0,0.15,0.13),vec(0,0.19,0.13),0xb9f3ff,entry.marker,0.9);
+        link.raycast = () => {};
+      }
 
       this.model.add(entry.marker);
       this.infoEntries.push(entry);
@@ -904,7 +914,7 @@
       this.detectorInfo.title = this.scanMode === "plate" ? "Starre Photoplatte" : "Beweglicher Flächendetektor";
       this.detectorInfo.text = (this.scanMode === "plate"
         ? "Die Platte bleibt bei 0°. Pro Bild wird genau eine ruhende Kristallstellung belichtet. Vor dem Weiterdrehen wird das Bild gelöscht. Der Beamstop schützt das Zentrum. "
-        : "Der Detektor kann seine Winkelstellung ändern. Größerer Abstand: Reflexe liegen weiter auseinander, aber die Fläche erfasst einen kleineren Winkelbereich. ") +
+        : `${F.XrayTeaching.instrument.name}: euer Messbeispiel nutzt ${F.XrayTeaching.instrument.detector} (${F.XrayTeaching.instrument.pixelsPerMm.toFixed(2).replace(".",",")} Pixel/mm, ca. 75 µm Pixelabstand) bei 60 mm. Die Simulation bildet das Pixelraster nicht nach. `) +
         "Reflex anklicken: Strahl, Netzebenen und Winkel verfolgen. Erneut klicken zum Abwählen. " +
         "Helligkeit und Fleckgröße sind schematisch. Die 2θ-Bögen zeigen Winkel, keine Pulverringe.";
       this.guideAngle = undefined;
@@ -1193,7 +1203,7 @@
       const graphite = this.box(
         [0.07, 1.2, 1.55],
         this.mono,
-        this.material(0x7991a9, {transparent: true, opacity: 0.36, depthWrite: false})
+        this.material(0x7991a9, {transparent: true, opacity: 0.60, depthWrite: false})
       );
 
       graphite.rotation.y = -theta;
@@ -1225,10 +1235,6 @@
         vec(-0.55, 0.6, catcherZ),
         [catcher]
       );
-      this.partLabel("W-Kathode", vec(-4.75, 1.03, 0));
-      this.partLabel("Mo-Anode", vec(0, 1.24, 0));
-      this.partLabel("Graphit-Monochromator", vec(0, 1.46, 3));
-      this.partLabel("Strahlfänger", vec(0.25, 0.9, catcherZ));
 
       // Gleichmäßig versetzte Zeitphasen, aber dieselbe gerade Bahn für alle Farben.
       const addPhotons = (start, end, counts) => {
@@ -1289,16 +1295,14 @@
       this.addInfo(
         "Kollimator",
         "Der Kollimator begrenzt den Strahlquerschnitt und die " +
-        "Divergenz. Er fokussiert und verstärkt die Strahlung nicht.",
+        "Divergenz. Er fokussiert und verstärkt die Strahlung nicht. " +
+        "Im Cu-CIF steht „1.2 mm, 0.6 diameter“; die dargestellte Öffnung ist nicht maßstabsgetreu.",
         collimatorCenter.clone().add(vec(0.55, 0.65, 0)),
         [collimator]
       );
 
       this.samplePosition = this.mono.clone()
         .addScaledVector(this.beamDirection, 4.4);
-      this.partLabel("Kollimator", collimatorCenter.clone().add(vec(-0.38, 1.12, 0)));
-      this.partLabel("Einkristall", this.samplePosition.clone().add(vec(-0.30, 0.86, 0)));
-      this.partLabel("Beamstop", this.samplePosition.clone().addScaledVector(this.beamDirection, beamstop.center).add(vec(-0.35, 0.73, 0)));
 
       this.line(this.mono, this.samplePosition, this.colors.ka, this.model, 0.5);
       addPhotons(this.mono, this.samplePosition, photonCounts.sample);
@@ -1455,7 +1459,6 @@
         [this.detectorHousing, this.detectorFace]
       );
       this.resizeDetector();
-      this.detectorName = this.partLabel("Detektor / Photoplatte", vec(0, 0, 0));
 
       const diffractionInfo = this.addInfo(
         "Gebeugte Strahlung",
@@ -1590,6 +1593,15 @@
         "aber nicht greifbar oder bemalbar.",
         side(-3.70),
         []
+      );
+
+      const instrument = F.XrayTeaching.instrument;
+      this.addInfo(
+        `Messbeispiel · ${instrument.name}`,
+        `CIF-Beispiel (Cu, nicht die Mo-Demo): Euler-Vierkreis, ω-Scans, ${instrument.frames} Frames, ${instrument.distance} mm bei ${instrument.temperature} K. ` +
+        `Cu Kα: ${String(instrument.cuWavelength).replace(".",",")} Å; ${instrument.voltage} kV / ${instrument.current} mA (50 W). Optik: ${instrument.optics}. ` +
+        `Die Demo zeigt stattdessen Mo-Kα mit schematischer Graphitoptik.`,
+        side(-1.50), []
       );
 
       this.addInfo(
@@ -1814,7 +1826,6 @@
 
       this.localPosition.y += this.detectorHeight / 2 + 0.31;
       this.detectorInfo.marker.position.copy(this.localPosition);
-      this.detectorName.position.copy(this.localPosition).add(vec(0, 0.33, 0));
 
       const rotating = isRotating(this.scanMode);
       if (moving && this.scanMode !== "detector" && !rotating) {

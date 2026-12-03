@@ -6,6 +6,9 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const F = {Menu: {render() {}}, RoomBuilder: {build() {}}, findHit: () => null};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/xray-teaching.js"), "utf8"), {
+  window: {FKCVR: F}, AFRAME: {THREE: {}}
+});
 const components = {};
 const el = {isConnected: true, sceneEl: {}, components: {}};
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/xray-demo.js"), "utf8"), {

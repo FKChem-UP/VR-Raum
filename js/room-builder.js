@@ -2587,7 +2587,8 @@
       s.zone?.accent || c.colors.goldDark
     );
 
-    create("a-plane", {
+    const symmetry = F.MoleculeSymmetry?.mount(frame, parent, index, p, c);
+    if (!symmetry) create("a-plane", {
       position: "0 0 0.04",
       width: c.posterWidth,
       height: c.posterHeight,
@@ -2622,7 +2623,7 @@
       c.colors.goldLight
     );
 
-    pedestal(parent, s, p, c);
+    pedestal(parent, symmetry ? {...s, title:F.MoleculeSymmetry.lessons[index].title} : s, p, c);
 
     obstacles.push({
       x: p.model.x,
@@ -2631,7 +2632,7 @@
       depth: 0.9
     });
 
-    makeModel(
+    if (!symmetry) makeModel(
       parent, s, index, c, p.model, "#79aa98"
     );
   }

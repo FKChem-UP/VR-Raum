@@ -2,9 +2,9 @@
 
 (function (F) {
   const T = AFRAME.THREE;
-  const voltage = 50, current = 1; // kV / mA; elektrische Röhrenleistung in W = U · I.
   const kEdge = 20.0; // keV, rounded
-  const {spectrumColors, electronColor, spectrumAxis, wavelength, alphaMarker} = F.XrayTeaching;
+  const {spectrumColors, electronColor, spectrumAxis, wavelength, alphaMarker, drawFilteredSpectrum, continuumIntensity: intensity,
+    instrument: {voltage,current}} = F.XrayTeaching;
   const lines = {
     alpha1: {label: "Kα₁", shell: "L₃ (2p₃/₂)", energy: 17.48, color: spectrumColors.alpha},
     alpha2: {label: "Kα₂", shell: "L₂ (2p₁/₂)", energy: 17.37, color: spectrumColors.alpha},
@@ -14,6 +14,7 @@
     brakeSoft: {energy: 8, offset: 0.96, bend: 0.29, travel: 1.08, frequency: 21}};
   const continuum = spectrumColors.brake, modes = [...Object.keys(lines), ...Object.keys(braking)], duration = 14000;
   const info = {
+    optic: ["Was bleibt nach der Optik?", "Die Graphitoptik wählt im Lehrmodell einen Bereich um Mo-Kα. Ein kleiner Teil des Kontinuums bleibt. Die Kurve ist keine Gerätekennlinie: In der angegebenen Cu-Messung wurde ein graduierter Mehrschichtspiegel verwendet."],
     impact: ["1 · Elektronenstoß", `Bei ${voltage} kV erreichen die Elektronen bis zu ${voltage} keV. Der Röhrenstrom (${current} mA) bestimmt, wie viele Elektronen pro Zeit die Mo-Anode treffen. Ein Stoß mit genügend Energie kann ein 1s-Elektron auslösen (Mo-K-Kante: ca. 20,0 keV). Eine K-Lücke bleibt zurück.`],
     alpha1: ["Kα₁: 2p₃/₂ → 1s", "Bei beiden Kα-Linien füllt ein 2p-Elektron die 1s-Lücke. Spin-Bahn-Kopplung spaltet 2p in zwei Niveaus. Aus 2p₃/₂ (L₃) entsteht Kα₁: 17,48 keV. 2s → 1s ist kein erlaubter elektrischer Dipolübergang (Δℓ = 0)."],
     alpha2: ["Kα₂: 2p₁/₂ → 1s", "Alternativ füllt ein Elektron aus 2p₁/₂ (L₂) dieselbe 1s-Lücke: Kα₂ mit 17,37 keV. Kα₁ und Kα₂ sind zwei mögliche Übergänge, nicht zwei Photonen aus einer Lücke. Beide stammen aus 2p, keiner aus 2s."],
@@ -44,17 +45,12 @@
       stage: t < 2 ? 0 : brake ? 4 : t < fillStart ? 1 : t < fillEnd ? 2 : 3};
   }
 
-  function intensity(e) {
-    // A schematic envelope (not a prediction of a filtered/counting spectrum).
-    return e > 0 && e < voltage ? 0.6 * (1 - Math.exp(-e / 3)) * (1 - e / voltage) : 0;
-  }
-
   function spectrum(ctx, w, h, mode, emitted = false) {
     ctx.fillStyle = "#102738"; ctx.fillRect(0, 0, w, h);
     const text = (value, x, y, size, color = "#f0f7fb") => {
       ctx.fillStyle = color; ctx.font = `${size}px Arial`; ctx.fillText(value, x, y);
     };
-    text(`Mo-Röntgenspektrum · ${voltage} kV / ${current} mA`, 28, 44, 34);
+    text(`Vor der Optik · Mo · ${voltage} kV / ${current} mA`, 28, 44, 34);
     text("Relative Intensität", 55, 90, 24);
     const left = 64, right = 610, base = 411, top = 110;
     const x = e => mix(left, right, e / voltage);
@@ -157,11 +153,14 @@
       this.wave.frustumCulled = false; this.model.add(this.wave);
 
       this.board = this.panel(1024, 604, 1.82, 1.074, [1.23, 0.28, -0.08], true);
-      this.heading = this.panel(1280, 150, 3.88, 0.455, [0.15, 1.15, -0.10]);
+      this.heading = this.panel(1280, 150, 5.80, 0.57, [1.16, 1.15, -0.10]);
       this.status = this.panel(950, 104, 2.28, 0.25, [-0.85, -0.33, 0.2]);
       this.controls = this.panel(960, 250, 2.30, 0.60, [-0.85, -0.79, 0.20], true);
       this.explanation = this.panel(840, 370, 1.82, 0.80, [1.23, -0.70, -0.08], true);
-      this.paint(this.heading, "Wie entsteht Mo-Röntgenstrahlung?", [`${voltage} kV · ${current} mA · ${voltage * current} W elektrisch · Atommodell und Zeiten schematisch`], "#102738");
+      const filtered = this.panel(640, 604, 1.18, 1.074, [2.82, 0.28, -0.08], true);
+      drawFilteredSpectrum(filtered.ctx, filtered.w, filtered.h); filtered.texture.needsUpdate = true;
+      this.filtered = filtered;
+      this.paint(this.heading, "Mo-Röntgenstrahlung: Erzeugung → Spektrum → Auswahl", [`${voltage} kV · ${current} mA · ${voltage * current} W elektrisch · Graphitoptik und Atommodell schematisch`], "#102738");
       for (const [label, x, y, color] of [["K (1s)", -1.24, 0.29, "#87b6e0"], ["L₃", -0.46, 0.62, lines.alpha1.color],
         ["L₂", -0.35, -0.14, lines.alpha2.color], ["M₃", -1.55, 0.67, lines.beta1.color], ["Mo-Kern", -0.89, -0.12, "#dec7ff"]]) {
         const tag = this.panel(256, 86, 0.27, 0.09, [x, y, 0.22]);
@@ -319,6 +318,7 @@
     updatePlacement(plate) {
       this.el.object3D.position.set(plate ? 2.70 : 1.45, 1.55, plate ? 3.55 : 2.35);
       this.el.object3D.rotation.y = (plate ? -143 : -148) * Math.PI / 180;
+      this.group?.scale.setScalar(plate ? 0.78 : 1);
     },
 
     remove() {
@@ -331,7 +331,10 @@
   F.MoXray = {frame, lines, braking, voltage, current, kEdge, intensity, duration, spectrum, activate(hit) {
     const demo = hit.el?.components?.["fkc-mo-xray"];
     if (!demo) return false;
-    if (hit.mesh === demo.controls.mesh && !F.Menu?.opened && !F.HandMenu?.opened) demo.click(hit.uv);
+    if (!F.Menu?.opened && !F.HandMenu?.opened) {
+      if (hit.mesh === demo.controls.mesh) demo.click(hit.uv);
+      else if (hit.mesh === demo.filtered?.mesh) {demo.showInfo = true;demo.infoKey = demo.infoKey === "optic" ? null : "optic";demo.refresh();}
+    }
     return true;
   }};
 

@@ -8,6 +8,12 @@
   const spectrumColors = Object.freeze({alpha: "#73ffa3", beta: "#ff9ed6", brake: "#ff9948"});
   const electronColor = "#56d9ff";
   const effectiveAlpha = 0.7107;
+  const instrument = Object.freeze({name:"STOE STADIVARI", detector:"DECTRIS EIGER2 R 1M CdTe",
+    pixelsPerMm:13.33, voltage:50, current:1, distance:60, cuWavelength:1.54186,
+    optics:"Graded multilayer mirror", frames:3193, temperature:150});
+  const continuumIntensity = e => e > 0 && e < instrument.voltage
+    ? 0.6 * (1 - Math.exp(-e / 3)) * (1 - e / instrument.voltage) : 0;
+  const opticalPass = e => Math.exp(-0.5*((e-17.44)/0.36)**2);
   const wavelength = energy => 12.39841984 / energy; // E in keV, λ in Å
   const decimal = (value, digits) => value.toFixed(digits).replace(".", ",");
 
@@ -53,54 +59,37 @@
   }
 
   function alphaMarker(ctx, X, base) {
-    const x = X(wavelength(effectiveAlpha)); // hc/λ in keV
+    const x = X(wavelength(effectiveAlpha));
     ctx.save(); ctx.textAlign = "center";
     ctx.fillStyle = spectrumColors.alpha; ctx.fillRect(x - 2, base - 8, 4, 15);
     text(ctx, "Kα ≈ 0,7107 Å", x, base + 83, 21, spectrumColors.alpha);
     ctx.restore();
   }
 
-  function spectra(demo) {
-    // Behind the collimator from the central teaching position, off the beam path.
-    const shift = new T.Vector3(0, 0, -2.8).applyAxisAngle(demo.axisY, -demo.el.object3D.rotation.y);
-    const position = demo.mono.clone().addScaledVector(demo.beamDirection, 1.65).add(shift);
-    position.y = 2.4;
-    const {ctx, texture} = board(demo, 1024, 560, 4.4, position.toArray(), true, -demo.el.object3D.rotation.y);
-    ctx.fillStyle = "#102738"; ctx.fillRect(0, 0, 1024, 560);
-    text(ctx, "Was wählt der Graphit-Monochromator aus?", 22, 52, 42);
-    for (const after of [false, true]) {
-      const x = after ? 574 : 65, w = 390, base = 316;
-      text(ctx, after ? "An der Probe" : "Vor der Optik", x, 105, 34);
-      text(ctx, "relative Intensität", x, 143, 23);
-      const pass = e => Math.exp(-0.5*((e-17.44)/0.36)**2);
-      const background = e => 0.49*(1-Math.exp(-e/4))*(1-e/50);
-      const X = e => x+w*e/50, Y = v => base-172*v;
-      ctx.strokeStyle = "#b7ccd8"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(x, 158); ctx.lineTo(x,base); ctx.lineTo(x+w,base); ctx.stroke();
-      ctx.strokeStyle = spectrumColors.brake; ctx.lineWidth = 4; ctx.beginPath();
-      for (let i=0;i<=500;i++) {
-        const e = i/10, y=Y(background(e)*(after ? pass(e) : 1));
-        if (!i) ctx.moveTo(x,y); else ctx.lineTo(X(e),y);
-      }
-      ctx.stroke();
-      // Same energy and intensity axes. The α doublet is unresolved at this scale.
-      for (const [e, strength] of [[17.37,0.30],[17.48,0.62],[19.61,0.18]]) {
-        const transmission = after ? pass(e) : 1;
-        ctx.strokeStyle = e < 18 ? spectrumColors.alpha : spectrumColors.beta;
-        ctx.beginPath(); ctx.moveTo(X(e),Y(background(e)*transmission));
-        ctx.lineTo(X(e),Y((background(e)+strength)*transmission)); ctx.stroke();
-      }
-      text(ctx,"Kα₁/₂",X(17.4)-37,154,22,spectrumColors.alpha);
-      if (!after) text(ctx,"Kβ₁",X(19.6)+6,223,22,spectrumColors.beta);
-      spectrumAxis(ctx, X, base, [0, 10, 20, 30, 40, 50]);
-      alphaMarker(ctx, X, base);
-      text(ctx, "Energie / keV", x+14, 428, 23);
-      text(ctx, "Wellenlänge / Å", x+202, 428, 23, "#a9dce9");
+  function drawFilteredSpectrum(ctx, w, h) {
+    ctx.fillStyle = "#102738"; ctx.fillRect(0, 0, w, h);
+    text(ctx, "Nach dem Monochromator", 25, 44, 34);
+    text(ctx, "Relative Intensität", 55, 90, 24);
+    const x = e => 64 + 546*e/50, base = 411, y = v => base - 330*v;
+    ctx.strokeStyle = "#b7ccd8"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x(0),110); ctx.lineTo(x(0),base); ctx.lineTo(x(50),base); ctx.stroke();
+    ctx.strokeStyle = spectrumColors.brake; ctx.lineWidth = 4; ctx.beginPath();
+    for (let i=0;i<=500;i++) {
+      const e=i/10, py=y(continuumIntensity(e)*opticalPass(e));
+      if (!i) ctx.moveTo(x(e),py); else ctx.lineTo(x(e),py);
     }
-    text(ctx,"Die Optik wählt einen Energiebereich – nicht den Entstehungsprozess.",22,461,29);
-    text(ctx,"Auch Bremsstrahlung im Durchlassbereich kann die Probe erreichen.",22,499,28);
-    text(ctx,"Qualitatives Modell · keine gemessene Transmissionskurve eures Geräts.",22,539,25,"#b8d4df");
-    texture.needsUpdate = true;
+    ctx.stroke();
+    for (const [e, strength] of [[17.37,0.30],[17.48,0.41],[19.61,0.22]]) {
+      const pass=opticalPass(e);
+      ctx.strokeStyle=e<18?spectrumColors.alpha:spectrumColors.beta;
+      ctx.beginPath();ctx.moveTo(x(e),y(continuumIntensity(e)*pass));
+      ctx.lineTo(x(e),y((continuumIntensity(e)+strength)*pass));ctx.stroke();
+    }
+    text(ctx,"Kα₁/₂",x(17.43)-36,155,24,spectrumColors.alpha);
+    text(ctx,"Rest des Kontinuums",x(17.43)+15,337,22,spectrumColors.brake);
+    spectrumAxis(ctx,x,base,[0,10,20,30,40,50]);alphaMarker(ctx,x,base);
+    text(ctx,"Energie / keV",90,525,23);text(ctx,"Wellenlänge / Å",320,525,23,"#a9dce9");
+    text(ctx,"Graphit-Lehrmodell · anklicken für Erklärung",32,572,25,"#b8d4df");
   }
 
   function frameBoard(demo) {
@@ -185,5 +174,6 @@
       group.visible=true;
     }};
   }
-  F.XrayTeaching = {spectra, frameBoard, selection, spectrumColors, electronColor, spectrumAxis, wavelength, alphaMarker, effectiveAlpha};
+  F.XrayTeaching = {drawFilteredSpectrum, frameBoard, selection, spectrumColors, electronColor, spectrumAxis, wavelength,
+    alphaMarker, effectiveAlpha, instrument, continuumIntensity, opticalPass};
 })(window.FKCVR);
