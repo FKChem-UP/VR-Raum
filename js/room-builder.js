@@ -2373,7 +2373,8 @@
       }
     }, parent);
 
-    box(door, 0, 1.45, 0, 2.35, 2.9, 0.12, "#fcfcfa");
+    const dark = c.id === "vorlesung-5";
+    box(door, 0, 1.45, 0, 2.35, 2.9, 0.12, dark ? "#142a42" : "#fcfcfa");
     for (const y of [0.45, 2.45]) box(door, -1.16, y, 0.078, 0.075, 0.18, 0.06, "#687572");
     box(door, 0.94, 1.38, 0.10, 0.075, 0.22, 0.065, "#687572");
     box(door, 0.84, 1.43, 0.155, 0.24, 0.05, 0.085, "#687572");
@@ -2410,7 +2411,7 @@
       "0 0 0",
       1.32,
       0.55,
-      textBoard(["Zurück"], "#eee7d5"),
+      dark ? textBoard(["Zurück"], "#172c43", "#e1edf6") : textBoard(["Zurück"], "#eee7d5"),
       "welcome"
     );
 
@@ -2420,7 +2421,7 @@
       "0 0 0",
       2.8,
       2.8 * 9 / 16,
-      textBoard([c.title, "FKC-VR"], "#eee7d5"),
+      dark ? textBoard([c.title,"FKC-VR"], "#172c43", "#e1edf6") : textBoard([c.title, "FKC-VR"], "#eee7d5"),
       null
     );
   }
@@ -2599,7 +2600,7 @@
           s.title,
           "Vorlesungsfolie 16:9",
           "Hier kann eine eigene Folie erscheinen"
-        ], "#fbf8ee")
+        ], c.id === "vorlesung-5" ? "#14283c" : "#fbf8ee", c.id === "vorlesung-5" ? "#b6cad9" : undefined)
       }
     }, frame);
 
@@ -2673,6 +2674,8 @@
   }
 
   function buildMuseum(parent, c) {
+    if(c.id==="vorlesung-5")c={...c,colors:{...c.colors,wall:"#14273e",cream:"#334b62",
+      creamDark:"#22374d",gold:"#6b624e",goldLight:"#83765e",goldDark:"#413f3d"}};
     const obstacles = [];
 
     box(

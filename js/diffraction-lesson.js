@@ -23,7 +23,7 @@
     "Verändere 2θ in der symmetrischen Geometrie. Suche Δ = λ. Erst bei passendem Gangunterschied addieren sich die Beiträge benachbarter Ebenen gleichphasig.",
     "Detektor und Primärstrahl bleiben fest. Verdrehe nur die Probe und stelle sie zurück. Die Atome streuen weiter, aber der ausgewählte Reflex verliert an Stärke.",
     "Verschiebe den flachen Schirm. Der Abstand des Flecks von der Strahlmitte ändert sich; die Richtung und 2θ bleiben unverändert.",
-    "Blende zwei weitere Lagen ein und geh um das Modell herum. Wechsle zur (001)- oder (101)-Schar: Jetzt trägt die dritte Richtung zur Indizierung bei.",
+    "Blende zwei weitere Lagen ein und geh um das Modell herum. Beim Wechsel zu (001) oder (101) bleibt die Zelle an ihren Achsen a, b, c ausgerichtet. Nur die Orientierung der markierten Ebenen ändert sich.",
     "Vergleiche die Scharen. Der reziproke Vektor steht senkrecht zur Schar und hat Länge 1/d. Verdopple a: In a* rücken die Punkte zusammen.",
     "Die Zellbasis ist bekannt. Setze Schritte in a*, b* und c*, bis der blaue Kandidat auf dem gelben Streuvektor liegt. Falsche Schritte kannst du zurücknehmen.",
     "Vergleiche dieselbe volle Kristalldrehung um b mit gleich großem Detektor und gleicher Wellenlänge. Dichtere reziproke Punkte bedeuten mehr mögliche Reflexereignisse im Messfenster, nicht zwangsläufig mehr Flecken in jeder Einzelaufnahme.",
@@ -42,7 +42,7 @@
     const normal=add(mul(n,c),mul(transverse,sn));
     const q=mul(normal,norm(g)*s.ratio), theta=Math.asin(lambda*norm(q)/2);
     const N=s.step===1?1:s.step===2?2:s.step===3?s.repeat:3;
-    const depth=s.step>=13||s.step===8&&s.depth?3:1;
+    const depth=s.step>=9||s.step===8&&s.depth?3:1;
     const centers=[];
     if(s.step===1)centers.push([0,0,0]);
     else if(s.step===2){centers.push([0,0,0],mul(n,1/norm(g)));}
@@ -121,12 +121,22 @@
   }
 
   const blue="#a9dcec", gold="#ffdf83", white="#eef6ff";
+  function wavePoint(p,ray,u,time,scale,amplitude){
+    const k=u<0?[1,0,0]:ray;
+    const offset=amplitude*Math.min(1,Math.abs(u)*23)*Math.sin(tau*(time*.65-(p[0]+u)/(lambda*scale)));
+    return [p[0]+u*k[0]-offset*k[1],p[1]+u*k[1]+offset*k[0],p[2]];
+  }
+  // Fixed oblique view of the crystallographic basis, independent of (hkl).
+  function crystalView([x,y,z]){
+    const u=Math.cos(.495)*x+Math.sin(.495)*z, v=-Math.sin(.495)*x+Math.cos(.495)*z;
+    return [u,Math.cos(.317)*y-Math.sin(.317)*v,Math.sin(.317)*y+Math.cos(.317)*v];
+  }
   function mount(demo){
     const T=AFRAME.THREE, group=new T.Group();demo.visual.add(group);
     const model=new T.Group();model.position.set(-1.18,1.71,-3.45);group.add(model);
-    const board=demo.panel(group,[0,0.86,-3.38],5.18,0.88,1400,238);
+    const board=demo.panel(group,[0,0.68,-3.44],5.18,0.88,1400,238);
     const heading=demo.panel(group,[0,2.94,-3.43],5.18,0.27,1400,74);
-    const monitor=demo.panel(group,[1.48,1.98,-3.45],2.30,1.50,920,600);
+    const monitor=demo.panel(group,[1.65,1.99,-3.45],2.01,1.50,920,600);
     const sphere=demo.keep(new T.SphereGeometry(1,12,8));
     const materials=new Map();
     function mat(color){if(!materials.has(color))materials.set(color,demo.keep(new T.MeshBasicMaterial({color,toneMapped:false})));return materials.get(color);}
@@ -146,11 +156,48 @@
       mesh.frustumCulled=false;mesh.raycast=()=>{};model.add(mesh);
       return points=>{points.forEach((p,i)=>attr.setXYZ(i,...p));attr.needsUpdate=true;geometry.setDrawRange(0,points.length);mesh.visible=points.length>0;};
     }
-    const paths=[line(85,blue),line(85,"#ff9da7"),line(85,"#aeec8d")];
+    function waveRibbon(color){
+      const geometry=demo.keep(new T.BufferGeometry()), count=193;
+      const position=new T.BufferAttribute(new Float32Array(count*6),3);
+      geometry.setAttribute("position",position);
+      const indices=[];for(let i=0;i<count-1;i++){const a=2*i;indices.push(a,a+2,a+1,a+1,a+2,a+3);}
+      geometry.setIndex(indices);
+      const mesh=new T.Mesh(geometry,demo.keep(new T.MeshBasicMaterial({color,side:T.DoubleSide,toneMapped:false})));
+      mesh.frustumCulled=false;mesh.raycast=()=>{};model.add(mesh);
+      return points=>{
+        mesh.visible=points.length>0;
+        points.forEach((p,i)=>position.setXYZ(2*i,p[0],p[1]-.003,p[2]).setXYZ(2*i+1,p[0],p[1]+.003,p[2]));
+        position.needsUpdate=true;
+      };
+    }
+    const paths=[waveRibbon(blue),waveRibbon("#ff9da7"),waveRibbon("#aeec8d")];
     const guide=line(8,gold,true), candidate=line(2,blue,true), bonds=line(108,"#93a8b7",true), measure=line(6,"#f3b975",true);
     const edges=line(648,"#466176",true);
-    const atlas=new T.Group();atlas.position.set(.57,.10,.03);model.add(atlas);
+    const atlas=new T.Group();model.add(atlas);
     const sitesG=Array.from({length:125},()=>{const m=dotMesh(.012,blue);atlas.add(m);return m;});
+    function tag(parent,text,width,height=.13){
+      const p=demo.panel(parent,[0,0,0],width,height,480,80);
+      p.ctx.fillStyle="#102738";p.ctx.fillRect(0,0,480,80);p.ctx.fillStyle=white;p.ctx.font="bold 45px Arial";
+      p.ctx.textAlign="center";p.ctx.fillText(text,240,55,452);p.texture.needsUpdate=true;p.mesh.raycast=()=>{};
+      return p.mesh;
+    }
+    const headingTags=[tag(group,"Reales Gitter",1.08),tag(group,"Reziprokes Gitter",1.17),tag(group,"1/d  →",.48)];
+    const axisColors=["#ff9292","#abeb85","#81b9ff"];
+    const axes=[false,true].map(reciprocal=>["a","b","c"].map((label,i)=>({
+      draw:line(6,axisColors[i],true), tag:tag(model,label+(reciprocal?"*":""),.15,.10)
+    })));
+    function drawAxes(set,origin,transform,visible){
+      set.forEach(({draw,tag:label},i)=>{
+        label.visible=visible;
+        if(!visible){draw([]);return;}
+        const axis=[0,0,0];axis[i]=1;
+        const dir=transform(axis),tip=add(origin,dir);
+        const side=unit(cross(dir,Math.abs(dir[2])>.25?[0,1,0]:[0,0,1]));
+        const base=add(tip,mul(dir,-.15));
+        draw([origin,tip,tip,add(base,mul(side,.026)),tip,add(base,mul(side,-.026))]);
+        label.position.set(...add(tip,mul(dir,.14)));
+      });
+    }
     const labelColor=(ctx,color)=>{ctx.fillStyle=color;ctx.strokeStyle=color;};
     let data,buttons=[],help="";
     const controller={group,board,step:0,state:initial(),revision:0,
@@ -200,41 +247,56 @@
       },
       pose(){
         const s=this.state;
-        const {terms,centers,n,transverse,theta,d,I}=data, scale=s.step===3?.046*3/Math.max(3,s.repeat):[9,10,11].includes(s.step)?.058:.085;
+        const {terms,centers,n,transverse,theta,d,I}=data;
+        const compare=[9,10,11].includes(s.step), fixed=s.step>=8&&s.step<=12;
+        const scale=s.step===3?.046*3/Math.max(3,s.repeat):compare?(s.scale===2?.034:.045):fixed?.056:.074;
+        model.position.set(compare?-1.94:-1.18,1.83,-3.28);
         const front=unit(cross(transverse,n));
         const orient=p=>[dot(transverse,p),dot(n,p),dot(front,p)];
         const map=p=>mul(orient(p),scale);
         const crystalRotate=p=>{const a=s.tilt*rad;return [p[0]*Math.cos(a)-p[1]*Math.sin(a),p[0]*Math.sin(a)+p[1]*Math.cos(a),p[2]];};
         const screen=p=>crystalRotate(map(p));
+        const frameAngle=theta;const lab=p=>[p[0]*Math.cos(frameAngle)-p[1]*Math.sin(frameAngle),p[0]*Math.sin(frameAngle)+p[1]*Math.cos(frameAngle),p[2]];
+        const display=p=>fixed?mul(crystalView(p),scale):lab(screen(p));
         const displayTerms=s.step===13?terms.filter(t=>t.id===motif[s.element].id):terms;
-        sites.forEach((m,i)=>{const t=terms[i];m.visible=Boolean(t)&&(![0,11,12].includes(s.step)||i<27);if(t){m.position.set(...screen(t.p));m.material=mat(s.step===13&&t.id!==motif[s.element].id?"#708494":t.color);}});
-        const planeNormal=new T.Vector3(...crystalRotate([0,1,0]));
-        planes.forEach((m,i)=>{m.visible=[4,5,6,8,13,14].includes(s.step)&&(s.step===8?i>0&&i<4:true);m.position.copy(planeNormal).multiplyScalar((i-2)*d*scale);m.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),planeNormal);});
+        sites.forEach((m,i)=>{const t=terms[i];m.visible=Boolean(t);if(t){m.position.set(...display(t.p));m.material=mat(s.step===13&&t.id!==motif[s.element].id?"#708494":t.color);}});
+        const planeNormal=new T.Vector3(...unit(display(n)));
+        planes.forEach((m,i)=>{
+          // In the space comparison show just the central section of the family.
+          m.visible=[4,5,6,8,9,10,11,13,14].includes(s.step)&&(compare?i===2:s.step===8?i>0&&i<4:true);
+          m.scale.setScalar(compare?.64:fixed?.84:1);
+          m.position.set(...display(mul(n,(i-2)*d)));
+          m.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),planeNormal);
+        });
         const L=.82*s.detector/60, outgoing=Math.tan(2*theta)*L;
         // A laboratory frame with incoming +x; the detector is normal to +x.
         face.position.set(L,0,0);face.rotation.y=Math.PI/2;
         face.visible=[0,1,5,6,7,14].includes(s.step)||s.step===12&&s.prediction;
         spot.position.set(L-.009,outgoing,0);spot.visible=face.visible&&(s.step===0||I>.001);
         spot.scale.setScalar(s.step===0?.058:.022+.047*Math.sqrt(I));
-        const frameAngle=theta;const lab=p=>[p[0]*Math.cos(frameAngle)-p[1]*Math.sin(frameAngle),p[0]*Math.sin(frameAngle)+p[1]*Math.cos(frameAngle),p[2]];
-        // Rotate only the crystal coordinate display into the laboratory frame.
-        for(const m of [...sites,...planes])if(m.visible){m.position.set(...lab(m.position.toArray()));if(planes.includes(m))m.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),frameAngle));}
-        if(s.step>=13)bonds(centers.flatMap((_,i)=>[lab(screen(terms[i*3].p)),lab(screen(terms[i*3+1].p)),lab(screen(terms[i*3].p)),lab(screen(terms[i*3+2].p))]));
+        if(s.step>=13)bonds(centers.flatMap((_,i)=>[display(terms[i*3].p),display(terms[i*3+1].p),display(terms[i*3].p),display(terms[i*3+2].p)]));
         else bonds([]);
-        if(s.step>=13||s.step===8){
+        if(s.step>=8){
           const dims=lengths(s);
           const corners=centers.flatMap(p=>{
             const result=[];
             for(let v=0;v<8;v++)for(let axis=0;axis<3;axis++)if(!(v&(1<<axis))){
               if(s.step===8&&!s.depth&&(axis===2||v&4))continue;
-              const corner=bits=>lab(screen(p.map((x,j)=>x+((bits&(1<<j))?0.5:-0.5)*dims[j])));
+              const corner=bits=>display(p.map((x,j)=>x+((bits&(1<<j))?0.5:-0.5)*dims[j]));
               result.push(corner(v),corner(v|(1<<axis)));
             }
             return result;
           });edges(corners);
         }else edges([]);
-        atlas.visible=[9,10,11].includes(s.step);
-        if(atlas.visible)for(const m of sites)m.position.x-=.30;
+        atlas.visible=compare;
+        atlas.position.set(1.72,0,.12);
+        headingTags.forEach(t=>{t.visible=compare;});
+        headingTags[0].position.set(-1.94,2.63,-3.29);
+        headingTags[1].position.set(-.22,2.63,-3.29);
+        headingTags[2].position.set(-1.09,2.08,-3.19);
+        drawAxes(axes[0],compare?[-.53,-.47,.36]:[-.77,-.58,.42],p=>mul(unit(crystalView(p)),.27),fixed);
+        const origin=atlas.position.toArray();
+        drawAxes(axes[1],add(origin,[-.41,-.50,.32]),p=>mul(unit(crystalView(p)),.25),compare);
         if(s.step===4&&s.selected){
           const a=lab([.50,0,0]), b=lab([.50,d*scale,0]);
           measure([a,b,lab([.45,0,0]),lab([.55,0,0]),lab([.45,d*scale,0]),lab([.55,d*scale,0])]);
@@ -243,12 +305,12 @@
           const k=[Math.cos(2*theta),Math.sin(2*theta),0];
           measure([lower,upper,upper,add(upper,[a,0,0]),upper,add(upper,mul(k,-a))]);
         }else measure([]);
-        const mapG=p=>mul(p,1.0);
+        const mapG=p=>mul(crystalView(p),.93);
         sitesG.forEach((m,i)=>{
           const h=[i%5-2,Math.floor(i/5)%5-2,Math.floor(i/25)-2];m.position.set(...mapG(vector(h,lengths(s))));
           m.material=mat(h.every((v,i)=>v===family(s)[i])?gold:blue);
         });
-        const origin=atlas.position.toArray(), end=add(origin,mapG(data.g));
+        const end=add(origin,mapG(data.g));
         candidate(s.step===10?[origin,add(origin,mapG(vector(s.indices)))]:[]);
         guide(atlas.visible?[origin,end]:
           face.visible?[[-.95,0,0],[0,0,0],...(s.step!==0||s.selected?[[0,0,0],spot.position.toArray()]:[])]:[]);
@@ -257,10 +319,8 @@
         paths.forEach((draw,i)=>{
           const t=pathsTerms[i];if(!t||![1,2,3,5,6,13,14].includes(s.step)){draw([]);return;}
           const p=lab(screen(t.p)), ray=[Math.cos(2*theta),Math.sin(2*theta),0];
-          const points=Array.from({length:85},(_,j)=>{
-            const u=(j-42)/42*.51, v=add(p,mul(u<0?[1,0,0]:ray,u));
-            v[2]+=.018*Math.min(1,Math.abs(u)*23)*Math.sin(tau*(s.time*.65-(p[0]+u)/(lambda*scale)));return v;
-          });draw(points);
+          const points=Array.from({length:193},(_,j)=>wavePoint(p,ray,(j-96)/96*.51,s.time,scale,s.step===2?.053:.028));
+          draw(points);
         });
       },
       plot(){
@@ -326,7 +386,9 @@
           }
           if(s.step===7){text(`2θ bleibt ${fmt(theta)}°`,34,160,34);text(`Abstand vom Primärstrahl: ${fmt(s.detector*Math.tan(theta*rad),1)} mm`,34,252,31,gold);}
           if(s.step===8)text(s.depth?"Drei Lagen entlang c sichtbar":"Eine Lage – die dritte Richtung fehlt noch",34,262,28);
-          if(s.step===9)text(`Zellmaße: ${lengths(s).join(" / ")} Å`,34,262,28);
+          if(s.step===9){text(`Zellmaße: ${lengths(s).join(" / ")} Å`,34,262,28);
+            text("Farbpaare: a/a* · b/b* · c/c*",34,345,26,blue);
+            text("Die Modelle verwenden getrennte Maßstäbe.",34,416,25);}
           text("Mo-Kα · vereinfachtes elastisches Lehrmodell",34,547,25,blue);
         }
         p.texture.needsUpdate=true;
@@ -337,5 +399,5 @@
     };
     return controller;
   }
-  F.DiffractionLesson={mount,initial,command,actions,sample,scan,angle,intensity};
+  F.DiffractionLesson={mount,initial,command,actions,sample,scan,angle,intensity,wavePoint,crystalView};
 })(window.FKCVR);
