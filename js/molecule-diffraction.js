@@ -111,6 +111,11 @@
         this.keep(new T.MeshBasicMaterial({color: "#76a8ce", side: T.DoubleSide, transparent: true, opacity: 0.19, depthWrite: false})));
       this.diagram.add(this.detector);
       this.caption = this.panel(this.visual, [-1.28, 2.57, -3.23], 2.5, 0.24, 880, 84);
+      this.freeObjects=[this.diagram,this.controls.mesh,this.monitor.mesh,this.description.mesh,this.caption.mesh];
+      if(F.DiffractionLesson){
+        this.lesson=F.DiffractionLesson.mount(this);
+        this.freeObjects.forEach(obj=>obj.visible=false);
+      }
       this.drawSwitch();
       F.invalidateHits?.();
     },
@@ -136,7 +141,7 @@
       const {ctx, texture, w, h} = this.switchPanel;
       ctx.fillStyle = "#21445b"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = ink;
       ctx.font = "bold 31px Arial"; ctx.textAlign = "center";
-      ctx.fillText(this.active ? "Zurück zur Röntgenapparatur" : "NOCl · Beugungsanimation öffnen", w / 2, 60);
+      ctx.fillText(this.active ? "Zurück zur Röntgenapparatur" : "Beugung · Lernweg öffnen", w / 2, 60);
       texture.needsUpdate = true;
     },
     setActive(active) {
@@ -146,7 +151,7 @@
       if (this.active) {
         this.tubeWasRunning = tube && !tube.paused;
         tube?.setShown(false); mo?.setTeachingVisible(false);
-        this.refresh();
+        if(this.lesson)this.lesson.refresh();else this.refresh();
       } else {
         tube?.setShown(true);
         if (tube) tube.paused = !this.tubeWasRunning;
@@ -154,9 +159,14 @@
       }
       this.drawSwitch(); F.invalidateHits?.();
     },
-    control(id) { command(this.state, id); this.refresh(); },
+    control(id) {
+      if(id==="lesson"&&this.lesson){this.lesson.go(14);return;}
+      if(this.lesson&&!this.lesson.finished){this.lesson.control(id);return;}
+      command(this.state, id); this.refresh();
+    },
     click(mesh, uv) {
       if (mesh === this.switchPanel.mesh) this.setActive(!this.active);
+      else if(this.active&&this.lesson&&!this.lesson.finished)this.lesson.click(mesh,uv);
       else if (this.active && mesh === this.controls.mesh && uv) {
         const x = uv.x * this.controls.w, y = (1 - uv.y) * this.controls.h;
         const target = this.controls.actions.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + 57);
@@ -240,7 +250,7 @@
         [["atoms", "Atome"], ["elements", "Atomreihen"], ["cells", "Zellbeiträge"], ["positions", "Reflexpositionen"], ["density", "Dichte"]],
         s.view === "density" ? [["moveCl", s.moveCl ? "Cl zurücksetzen" : "Cl verschieben (Dichte)"], ["all", "Alle"]] :
           [["all", "Alle"], ["N", "Nur N"], ["O", "Nur O"], ["Cl", "Nur Cl"]],
-        [["single", s.single ? "Einzelmolekül" : "3 × 3 Zellen"], ["play", s.running ? "Pause" : "Weiter"], ["speed", `${s.speed}×`], ["reset", "Reset"]]
+        [["single", s.single ? "Einzelmolekül" : "3 × 3 Zellen"], ["play", s.running ? "Pause" : "Weiter"], ["speed", `${s.speed}×`], ["reset", "Reset"], ...(this.lesson?[["lesson","Zum Lernweg"]]:[])]
       ];
       ctx.textAlign = "center"; ctx.font = "bold 24px Arial";
       rows.forEach((row, j) => row.forEach(([id, label], i) => {
@@ -336,7 +346,9 @@
       p.texture.needsUpdate = true;
     },
     tick(_time, delta) {
-      if (!this.active || !this.state.running) return;
+      if (!this.active) return;
+      if(this.lesson&&!this.lesson.finished){this.lesson.tick(Math.min(50,delta||0)/1000);return;}
+      if(!this.state.running)return;
       this.state.time += Math.min(50, delta || 0) / 1000 * this.state.speed;
       this.drawGeometry();
       if (["positions", "density"].includes(this.state.view)) return;

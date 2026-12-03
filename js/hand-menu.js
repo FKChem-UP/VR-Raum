@@ -36,7 +36,7 @@
   function roomDemo() {
     if (F.Tutorial?.active) return null;
     const molecule = F.MoleculeDiffraction?.get();
-    if (molecule?.active) return {demo: molecule, component: "fkc-molecule-diffraction", label: "NOCl · Beugungsanimation"};
+    if (molecule?.active) return {demo: molecule, component: "fkc-molecule-diffraction", label: "Beugung · Lernweg"};
     for (const [id, component, label] of [["fkc-welcome-experiment", "fkc-welcome-demo", "NaCl-Demo"],
       ["fkc-xray-experiment", "fkc-xray-demo", "Röntgendemo"]]) {
       const el = document.getElementById(id);
@@ -296,6 +296,7 @@
          demo?.scanMode, demo?.detectorDistance, demo?.exposure, demo?.angleGrid, demo?.lattice,
          demo?.state?.family, demo?.state?.view, demo?.state?.angle, demo?.state?.cell,
          demo?.state?.running, demo?.state?.speed, demo?.state?.single, demo?.state?.element,
+         demo?.lesson?.revision,
         this.hoverIndex, this.pressedIndex,
         F.HandMenu.size, model.fkcBondColorMode, model.fkcBondColor, model.fkcBondThickness, model.fkcHydrogenThickness, F.StructureAnalysis?.revision,
         environment && environment.enabled, environment && environment.radius,
@@ -506,6 +507,14 @@
           const action = (id, label, selected) => tile(label, () => demo.control(id), selected);
           row([tile("‹ Zurück", () => { this.page = this.demoReturn || "model"; }),
             tile("Zur Röntgenapparatur", () => { demo.setActive(false); this.page = "model"; })], true);
+          if(demo.lesson&&!demo.lesson.finished){
+            text(`Schritt ${demo.lesson.step+1} von 15`);
+            const choices=F.DiffractionLesson.actions(demo.lesson.state);
+            for(let i=0;i<choices.length;i+=2)row(choices.slice(i,i+2).map(([id,label])=>action(id,label)),true);
+            row([action("back","‹ Schritt"),action("next",demo.lesson.step===14?"Freies Experiment":"Schritt ›")],true);
+            row([action("play",demo.lesson.state.running?"Pause":"Weiterlaufen"),action("reset","Ausgangslage")],true);
+            this.texture.needsUpdate=true;return;
+          }
           row(["100", "010", "200"].map(id => action(id, `(${id})`, s.family === id)), true);
           row([action("bragg", "Bragg-Stellung"), action("off", "Daneben"), action("cell", s.cell ? "a = 7 Å" : "a = 5 Å")], true);
           row([action("minus", "−0,5°"), action("plus", "+0,5°"), action("single", s.single ? "Einzelmolekül" : "3 × 3 Zellen")], true);
@@ -514,6 +523,7 @@
           row([action("positions", "Reflexpositionen", s.view === "positions"), action("density", "Dichte", s.view === "density")], true);
           row(["all", "N", "O", "Cl"].map(id => action(id, id === "all" ? "Alle" : `Nur ${id}`, s.element === id)), true);
           row([action("play", s.running ? "Pause" : "Weiter"), action("speed", `${s.speed}×`), action("reset", "Reset")], true);
+          if(demo.lesson)row([action("lesson","Zum Lernweg")],true);
           this.texture.needsUpdate = true; return;
         }
         const nacl = component === "fkc-welcome-demo";
@@ -568,7 +578,7 @@
           this.page = "demo";
         });
         const molecule = F.MoleculeDiffraction?.get();
-        row(molecule && !molecule.active ? [demoButton, tile("NOCl · Beugung", () => {
+        row(molecule && !molecule.active ? [demoButton, tile("Beugung · Lernweg", () => {
           molecule.setActive(true); this.demoReturn = this.page; this.demo = molecule; this.page = "demo";
         })] : [demoButton], true);
       }
