@@ -1481,7 +1481,7 @@
         button("Testwerte zurücksetzen",change(()=>display.reset()));
         if(F.RoomMusic)button(`Musik im Begrüßungsraum: ${F.RoomMusic.label} – wechseln`,
           change(()=>F.RoomMusic.toggle()));
-        if(F.app?.currentId==="welcome")button(`Galerievergleich: ${{off:"Aus",a:"A · 70 %",b:"B · Porzellan und Graugrün"}[display.welcomeLook]} – wechseln`,
+        if(F.app?.currentId==="welcome")button(`Begrüßungsraum: ${display.welcomeLookLabel} – wechseln`,
           change(()=>display.cycleWelcomeLook()),"#d2e9ec");
         back("home");
         text(`Testwerte: Raum ${p.room} % · Modelle ${p.model} % · Hilfen ${p.aids?"deutlich":"normal"}. Nur in diesem Browser gespeichert.`);

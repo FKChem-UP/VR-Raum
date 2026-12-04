@@ -21,11 +21,11 @@ const ref={userData:{fkcDisplayRadius:0.2}, scale:{setScalar(value){this.value=v
 const demo={detectorGuides:{material:{}},spots:[ref]};
 const root={querySelectorAll(selector){return selector===".model-visual"?visuals:shells;},
   querySelector(){return {components:{"fkc-xray-demo":demo}};}};
-let stored='{"room":85,"model":999,"aids":true}';
+const stored=new Map([["fkc-display-v1",'{"room":85,"model":999,"aids":true}']]);
 function load(app){
   const F={app};
   vm.runInNewContext(src,{window:{FKCVR:F}, AFRAME:{registerComponent(){}},
-    localStorage:{getItem:()=>stored,setItem:(_,v)=>{stored=v;}},document:{getElementById:()=>root}});
+    localStorage:{getItem:key=>stored.get(key),setItem:(key,v)=>stored.set(key,v)},document:{getElementById:()=>root}});
   return F.Display;
 }
 const display=load();
@@ -48,15 +48,26 @@ display.toggleOriginal();assert.equal(shared.color.value,.425);
 display.reset();assert.equal(shared.color.value,.5);assert.equal(model.color.value,.4);
 const porcelain={color:new Color(.9),metalness:.55,roughness:.36};
 const surface={...el(porcelain),dataset:{fkcWelcomeMaterial:"porcelain"}};
+const wall={color:new Color(.8)}, wallSurface={...el(wall),dataset:{fkcWelcomeMaterial:"wall"}};
 const light={color:new Color("warm")};
-const gallery={querySelectorAll:s=>s.includes("light")?[{getObject3D:()=>light}]:s.includes("finish")?[surface]:[],querySelector:()=>null};
+const gallery={querySelectorAll:s=>s.includes("light")?[{getObject3D:()=>light}]:s.includes("finish")?[surface,wallSurface]:[],querySelector:()=>null};
 const app={currentId:"welcome"}, comparison=load(app);
 // The virtual material stub retains hex colors and scales numerical values only.
 Color.prototype.multiplyScalar=function(f){if(typeof this.value==="number")this.value*=f;return this;};
-comparison.cycleWelcomeLook();comparison.apply(gallery);
-assert.ok(Math.abs(porcelain.color.value-.63)<1e-10);
-comparison.cycleWelcomeLook();comparison.apply(gallery);
+comparison.apply(gallery);
+assert.equal(comparison.welcomeLookLabel,"Porzellan-Grün");
 assert.equal(porcelain.color.value,"#f8fafb");assert.equal(porcelain.metalness,0);assert.equal(light.color.value,"#fffefd");
+assert.equal(wall.color.value,"#9aaea8");
+for(const [label,color] of [["Porzellan-Rot","#b19b98"],["Porzellan-Blau","#96a9bb"]]){
+  comparison.cycleWelcomeLook();comparison.apply(gallery);
+  assert.equal(wall.color.value,color);assert.equal(porcelain.color.value,"#f8fafb");
+  assert.equal(load(app).welcomeLookLabel,label);
+}
+comparison.cycleWelcomeLook();comparison.apply(gallery);
+assert.equal(comparison.welcomeLookLabel,"Klassisch · bisherige Gestaltung");
+assert.equal(porcelain.color.value,.9);assert.equal(wall.color.value,.8);assert.equal(light.color.value,"warm");
+comparison.cycleWelcomeLook();comparison.apply(gallery);
+assert.equal(comparison.welcomeLookLabel,"Porzellan-Grün");
 comparison.toggleOriginal();comparison.apply(gallery);
 assert.equal(porcelain.color.value,.9);assert.equal(porcelain.metalness,.55);assert.equal(light.color.value,"warm");
 comparison.toggleOriginal();app.currentId="vorlesung-5";comparison.apply(gallery);
