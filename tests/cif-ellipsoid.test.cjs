@@ -58,11 +58,28 @@ assert.ok(F.CIF.availableStyles(structure).some(s=>s.id==="ellipsoid"));
 const mesh=atom=>({userData:{fkcAtom:atom},scale:{set(...v){this.values=v;},setScalar(v){this.set(v,v,v);}},
   quaternion:{copy(q){this.basis=q.basis;},identity(){this.basis=null;}}});
 const [a,b]=structure.atoms.map(mesh);
+a.userData.fkcEllipsoidGuide={visible:false};
 const group={userData:{fkcStructure:structure},traverse(fn){[a,b].forEach(fn);}};
 F.CIF.applyStyle(group,"ellipsoid");
 assert.ok(a.quaternion.basis);assert.equal(new Set(a.scale.values).size,3);
+assert.equal(a.userData.fkcEllipsoidGuide.visible,true);
 assert.deepEqual(b.scale.values,[.1,.1,.1]);
+group.userData.fkcHiddenSites=new Set([a.userData.fkcAtom.id]);
+F.CIF.applyStyle(group,"ellipsoid");assert.equal(a.userData.fkcEllipsoidGuide.visible,false);
+group.userData.fkcHiddenSites.clear();
 F.CIF.applyStyle(group,"ball-stick");assert.equal(a.quaternion.basis,null);assert.deepEqual(a.scale.values,[.32,.32,.32]);
+assert.equal(a.userData.fkcEllipsoidGuide.visible,false);
+const {ellipsoidGuidePositions,ellipsoidGuideColor}=F.CIF;
+const rings=ellipsoidGuidePositions();
+assert.equal(rings.length,3*48*2*3);
+for(let i=0;i<rings.length;i+=3){
+  const point=rings.slice(i,i+3);
+  near(Math.hypot(...point),1.012);
+  assert.equal(point[Math.floor(i/(48*2*3))],0);
+}
+assert.equal(ellipsoidGuideColor("#515151"),"#ffffff");
+assert.equal(ellipsoidGuideColor("#ee3333"),"#ffffff");
+assert.equal(ellipsoidGuideColor("#eeeeee"),"#151515");
 for(const file of ["assets/structures/Co-Produkt1.cif","assets/praktikum/Eu-Komplex2017.cif","assets/praktikum/YBa2Cu3O6_tetragonal_HT.cif"]){
   const source=fs.readFileSync(path.join(root,file),"utf8");
   const model=F.CIF.createStructure(source,"cell");

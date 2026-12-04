@@ -884,6 +884,28 @@
       [0,1,2].map(j=>i===j ? length : 0));
   }
 
+  function ellipsoidGuidePositions() {
+    const positions = [], segments = 48;
+    // Unit-sphere principal sections. The slight offset prevents z-fighting.
+    for (let axis = 0; axis < 3; axis++) {
+      for (let i = 0; i < segments; i++) for (const end of [i, i + 1]) {
+        const angle = end * 2 * Math.PI / segments, point = [0, 0, 0];
+        point[(axis + 1) % 3] = 1.012 * Math.cos(angle);
+        point[(axis + 2) % 3] = 1.012 * Math.sin(angle);
+        positions.push(...point);
+      }
+    }
+    return positions;
+  }
+
+  function ellipsoidGuideColor(hex) {
+    const linear = [1, 3, 5].map(i => {
+      const c = parseInt(hex.slice(i, i+2), 16) / 255;
+      return c <= .04045 ? c / 12.92 : ((c+.055)/1.055)**2.4;
+    });
+    return .2126*linear[0]+.7152*linear[1]+.0722*linear[2] > .34 ? "#151515" : "#ffffff";
+  }
+
   function applyStyle(group, styleId) {
     if (group.userData.fkcEnvironment) group.userData.fkcEnvironment.refresh = true;
     if (["polyhedral","ellipsoid"].includes(styleId) && !availableStyles(group.userData.fkcStructure).some(style => style.id === styleId)) {
@@ -908,6 +930,8 @@
         // Die übrigen Radien sind rein visuelle Darstellungsradien.
         const element = elements[mesh.userData.fkcAtom.element] || {vdw:1.7};
         const atom=mesh.userData.fkcAtom, ellipsoid=!atom.siteOccupants&&atom.ellipsoid;
+        if(mesh.userData.fkcEllipsoidGuide)
+          mesh.userData.fkcEllipsoidGuide.visible=mesh.visible&&styleId==="ellipsoid";
         if(styleId==="ellipsoid"&&ellipsoid){
           if(!mesh.userData.fkcEllipsoidRotation){
             const matrix=new T.Matrix4().makeBasis(...ellipsoid.basis.map(vector=>new T.Vector3(...vector)));
@@ -946,6 +970,7 @@
 
   F.CIF = {
     createStructure, contactStructure, styles, availableStyles, polyhedronTriangles, cellAxisVectors, applyStyle, elements, hydrogenContactDashes, environmentHydrogenDashes,
+    ellipsoidGuidePositions, ellipsoidGuideColor,
     maxContactDepth: 20,
     setHiddenSites(visual, ids, restore = false) {
       const group = visual.getObject3D("mesh");
@@ -1129,7 +1154,7 @@
         const built = buildMesh(candidate);
         const materials = new Map();
         built.group.traverse(mesh => {
-          if (!mesh.isMesh) return;
+          if (!mesh.isMesh && !mesh.userData.fkcEllipsoidSection) return;
           for (const key of ["material", "fkcElementMaterial", "fkcNeutralMaterial"]) {
             const source = key === "material" ? mesh.material : mesh.userData[key];
             if (!source) continue;
@@ -1244,6 +1269,23 @@
 
     const sphere = new T.SphereGeometry(1, 24, 16);
     const cylinder = new T.CylinderGeometry(1, 1, 1, 12);
+    let guideGeometry;
+    const guideMaterials = new Map();
+
+    function addEllipsoidGuide(mesh, atom) {
+      if (!guideGeometry) {
+        guideGeometry = new T.BufferGeometry();
+        guideGeometry.setAttribute("position", new T.Float32BufferAttribute(ellipsoidGuidePositions(), 3));
+      }
+      const ink = ellipsoidGuideColor(elements[atom.element]?.color || "#a6aebb");
+      if (!guideMaterials.has(ink)) guideMaterials.set(ink, new T.LineBasicMaterial({color:ink, toneMapped:false}));
+      const guide = new T.LineSegments(guideGeometry, guideMaterials.get(ink));
+      guide.userData.fkcEllipsoidSection = true;
+      guide.visible = false;
+      guide.raycast = () => {};
+      mesh.add(guide);
+      mesh.userData.fkcEllipsoidGuide = guide;
+    }
 
     const atomMaterials = new Map();
     const mixedMaterial = structure.atoms.some(atom=>atom.siteOccupants) ?
@@ -1300,6 +1342,7 @@
       // Darstellungsradius, kein physikalischer Atomradius.
       mesh.scale.setScalar(0.32);
       mesh.userData.fkcAtom = atom;
+      if(atom.ellipsoid && !atom.siteOccupants)addEllipsoidGuide(mesh,atom);
       const originalRaycast = mesh.raycast;
       const center = new T.Vector3();
       const worldScale = new T.Vector3();
@@ -1499,6 +1542,8 @@
         polyhedronMaterials.forEach(material => material.dispose());
         sphere.dispose();
         cylinder.dispose();
+        guideGeometry?.dispose();
+        guideMaterials.forEach(material=>material.dispose());
         atomMaterials.forEach(material => material.dispose());
         mixedMaterial?.dispose();
         mixedGeometries.forEach(geometry=>geometry.dispose());
