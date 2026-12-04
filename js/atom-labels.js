@@ -215,7 +215,7 @@
       camera.getWorldPosition(this.cameraPosition);
       camera.getWorldQuaternion(this.quaternion);
       const distance = this.position.distanceTo(this.cameraPosition);
-      const height = T.MathUtils.clamp(distance * 0.25, 0.12, 0.65) / 6;
+      const height = T.MathUtils.clamp(distance * 0.25, 0.12, 0.65) / 6 * (F.Display?.aids ? 1.24 : 1);
       const radius = Math.max(this.scale.x, this.scale.y, this.scale.z);
       // Vor die Atomoberfläche zum Betrachter, zusätzlich etwas nach oben.
       this.position.add(this.cameraPosition.clone().sub(this.position).normalize()

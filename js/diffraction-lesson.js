@@ -166,7 +166,8 @@
       mesh.frustumCulled=false;mesh.raycast=()=>{};model.add(mesh);
       return points=>{
         mesh.visible=points.length>0;
-        points.forEach((p,i)=>position.setXYZ(2*i,p[0],p[1]-.003,p[2]).setXYZ(2*i+1,p[0],p[1]+.003,p[2]));
+        const half=F.Display?.aids ? 0.005 : 0.003;
+        points.forEach((p,i)=>position.setXYZ(2*i,p[0],p[1]-half,p[2]).setXYZ(2*i+1,p[0],p[1]+half,p[2]));
         position.needsUpdate=true;
       };
     }
@@ -394,7 +395,9 @@
         p.texture.needsUpdate=true;
         function IValue(){return s.step===13?intensity(data.terms.filter(t=>t.id===motif[s.element].id)):data.I;}
       },
-      tick(seconds){if(this.finished||!this.state.running)return;this.state.time+=seconds;if(Math.floor(this.state.time*16)===this.frame)return;
+      tick(seconds){if(this.finished)return;const aids=!!F.Display?.aids;
+        if(this.lastAids!==aids){this.lastAids=aids;this.pose();}
+        if(!this.state.running)return;this.state.time+=seconds;if(Math.floor(this.state.time*16)===this.frame)return;
         this.frame=Math.floor(this.state.time*16);if([1,2,3,5,6,13,14].includes(this.step))this.pose();if([1,2,5,6,13,14].includes(this.step))this.plot();}
     };
     return controller;

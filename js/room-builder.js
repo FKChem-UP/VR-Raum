@@ -174,7 +174,7 @@
    */
 
   function box(parent, x, y, z, width, height, depth, color, extra) {
-    return create("a-box", {
+    const el = create("a-box", {
       position: {x, y, z},
       width,
       height,
@@ -185,6 +185,8 @@
         metalness: 0
       }, extra || {})
     }, parent);
+    el.dataset.fkcRoomFinish = "true";
+    return el;
   }
 
   function gold(parent, x, y, z, w, h, d, color) {
@@ -2683,7 +2685,7 @@
       c.width, 0.16, c.depth, "#84603c"
     );
 
-    create("a-plane", {
+    const floor = create("a-plane", {
       position: "0 0.004 0",
       rotation: "-90 0 0",
       width: c.width,
@@ -2696,6 +2698,7 @@
         metalness: 0.02
       }
     }, parent);
+    floor.dataset.fkcRoomFinish = "true";
 
     [-1, 1].forEach(sign => {
       box(

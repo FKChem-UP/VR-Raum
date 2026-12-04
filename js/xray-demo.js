@@ -1794,7 +1794,8 @@
           }else spot.position.set(point.x, point.y, -0.028);
           spot.userData.reflectionPoint = {key: point.key, g: point.g, direction: point.direction.clone(), distance: point.distance};
           spot.userData.exposedAt = this.time;
-          spot.scale.setScalar(style.radius);
+          spot.userData.fkcDisplayRadius = style.radius;
+          spot.scale.setScalar(style.radius*(F.Display?.aids?1.22:1));
           spot.renderOrder = 1;
           this.detector.add(spot);
           this.spots.push(spot);

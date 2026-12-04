@@ -1220,6 +1220,7 @@
       const titles = {
         home: "Hauptmenü",
         settings: "Allgemeine Einstellungen",
+        display: "Darstellung · Testprofil",
         model: "Ausgewähltes 3D-Modell",
         "laser-drawing": "Laser und Zeichnen",
         colors: "Laser- und Malfarben",
@@ -1391,6 +1392,7 @@
             F.app.changeRoom(inLibrary ? "welcome" : F.StructureRoom.config.id);
           });
         }
+        if(F.Display)button("Darstellung · Helligkeit und Hilfen",()=>this.navigate("display"),"#d2e9ec");
 
         y += 20;
 
@@ -1444,6 +1446,18 @@
           "Diese Einstellungen gelten unabhängig vom Modell.\n" +
           "Farben, Größen und Komfort bleiben beim Raumwechsel erhalten."
         );
+      }
+
+      if(this.page === "display" && F.Display){
+        const display=F.Display, p=display.profile;
+        const change=fn=>()=>{fn();this.render();};
+        button(`Raumhelligkeit: ${p.room} % – wechseln`,change(()=>display.cycle("room")));
+        button(`Modellhelligkeit: ${p.model} % – wechseln`,change(()=>display.cycle("model")));
+        button(`Hilfen: ${p.aids?"deutlich":"normal"} – wechseln`,change(()=>display.set("aids",!p.aids)));
+        button(display.original?"Original aktiv · Testprofil zeigen":"Testprofil aktiv · Original zeigen",change(()=>display.toggleOriginal()),"#d2e9ec",display.original);
+        button("Testwerte zurücksetzen",change(()=>display.reset()));
+        back("home");
+        text(`Testwerte: Raum ${p.room} % · Modelle ${p.model} % · Hilfen ${p.aids?"deutlich":"normal"}. Nur in diesem Browser gespeichert.`);
       }
 
       /*
