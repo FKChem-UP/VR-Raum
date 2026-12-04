@@ -253,9 +253,7 @@
         animationPractice ? ["Als Nächstes: Teil 3 · Zeichnen.", "Du kannst weiter üben oder unten Teil 3 starten."] : null;
       const menuPalm = palm(F.HandMenu?.laserHand());
       this.renderedPalm = menuPalm;
-      let summary;
       if(lines){
-        summary=lines.join(" ");
         ctx.fillStyle="#203f30";lines.forEach((line,i)=>ctx.fillText(line,50,180+i*55,924));
       }else{
         const list=mirror ? F.MirrorTutorial.tasks : animation ? F.Bragg.tasks : tasks;
@@ -271,9 +269,8 @@
         const hint=(mirror ? F.MirrorTutorial.hints : animation ? F.Bragg.hints : hints)[current];
         const instruction=current===handStep ? `Grips loslassen und die ${menuPalm} zum Gesicht drehen.` : hint;
         ctx.fillText(instruction,50,451,924);
-        summary=`${list[current] || ""} — ${instruction || ""}`;
       }
-      this.spectatorText={title,summary};
+      this.spectatorBoardRevision=(this.spectatorBoardRevision||0)+1;
       ctx.font="36px Arial";
       this.buttons = this.phase === "question" ? [{x: 80, w: 380, title: "Ja", action: () => this.show("training")},
         {x: 560, w: 380, title: "Nein", action: () => this.close()}] :

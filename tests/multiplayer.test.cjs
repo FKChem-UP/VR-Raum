@@ -202,7 +202,7 @@ async function test() {
     const learner=followed.peers.find(p=>p.id===b.self);
     assert.deepEqual(learner.handMenu,panel);assert.deepEqual(learner.pointing,viewerRay);
     assert.equal(learner.tutorial.phase,"bragg");assert.deepEqual(learner.tutorial.board,panel);
-    assert.deepEqual(learner.tutorial.text,{title:"Aufgabe",summary:"x".repeat(480)});
+    assert.equal(learner.tutorial.text,undefined,"Keine zusätzliche Aufgabenzeile im Zuschauerprotokoll");
     assert.ok(!(await watching(a.self)).peers.some(p=>p.id===b.self));
     await wait(80);
     await ok({...state,token:b.token,handMenu:{pose:state.head,image:"data:text/html,not-an-image"},

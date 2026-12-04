@@ -480,8 +480,7 @@
       const root=t.phase==="mirror"?t.mirror?.root:t.target;
       const body=root?.querySelector(".manip-body")?.object3D;
       const b=t.animation?.state;
-      return {phase:t.phase,board:this.viewerPanel(t.board.object3D,t.canvas,time,[],t.spectatorText || null),
-        text:t.board.object3D.visible?t.spectatorText:null,
+      return {phase:t.phase,board:this.viewerPanel(t.board.object3D,t.canvas,time,[],t.spectatorBoardRevision ?? null),
         drawing:this.viewerPanel(t.mirror?.board.object3D,t.mirror?.canvas,time,t.mirror?.spectatorStrokes?.()),
         model:body?pack(body.getWorldPosition(this.position),body.getWorldQuaternion(this.quaternion)):null,
         scale:body?.scale.x,variant:root?.fkcVariantId,hideH:root?.fkcHideHydrogen,
