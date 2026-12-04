@@ -161,6 +161,11 @@
           ctx.strokeStyle=moleculePlane.color;ctx.lineWidth=4;ctx.stroke();
         }
         points.slice(1).forEach(p => { ctx.strokeStyle = "#81908d"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(...points[0]); ctx.lineTo(...p); ctx.stroke(); });
+        if (!v && step === 2 && !strokes.length) {
+          const [a,b] = solution(0,1).map(p => pixel(0,p));
+          ctx.save(); ctx.strokeStyle = "#666f76"; ctx.lineWidth = 4;
+          ctx.setLineDash([10,7]); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.restore();
+        }
         for (const i of [1,2,3,0]) { const [a,b] = points[i]; ctx.fillStyle = i ? "#258365" : "#975841";
           ctx.beginPath(); ctx.arc(a,b,16,0,2*Math.PI); ctx.fill(); ctx.fillStyle = "white"; ctx.font="bold 20px Arial";ctx.fillText(i?"F":"B",a-7,b+7);
           if ((!v && i === target) || (v && !i && step === 10)) {ctx.strokeStyle="#d69500";ctx.beginPath();ctx.arc(a,b,22,0,2*Math.PI);ctx.stroke();}

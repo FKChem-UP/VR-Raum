@@ -38,6 +38,8 @@ class Material extends Obj {constructor(){super();this.color={set(value){materia
 const T={Group:Obj,Vector3:Vec,Mesh,MeshBasicMaterial:Material,SphereGeometry:Obj,PlaneGeometry:Obj,BoxGeometry:Obj,CylinderGeometry:Obj,CanvasTexture:Obj};
 const ctx=new Proxy({}, {get:(o,k)=>o[k]||(()=>{})});
 const fills=[], texts=[];
+let dashed=0;
+ctx.setLineDash=()=>{dashed++;};
 ctx.fill=()=>fills.push(ctx.fillStyle);
 ctx.fillText=text=>texts.push(text);
 vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../js/mirror-tutorial.js"),"utf8"),{window:{FKCVR:F},AFRAME:{THREE:T},document:{createElement:()=>({getContext:()=>ctx})}});
@@ -54,15 +56,18 @@ function line(i){paint(0,project(0,atoms[i]));paint(0,[0,0]);paint(0,[0,0],false
 station.tick(null,false,true,false,false);assert.equal(station.step,1);
 station.root.object3D.position.set(0.2,0,0);station.tick(null,false,true,false,false);assert.equal(station.step,1);
 manipBody.object3D.scale.x=0.8;station.tick(null,false,true,false,false);assert.equal(station.step,2);
+assert.ok(dashed>0,"Die erste Spiegelspur wird in Aufgabe 3 als Zeichenvorlage dargestellt");
 paint(0,project(0,atoms[1]));paint(0,[0,0]);assert.equal(station.step,2);
 const atB=samples;paint(0,[-0.45,-0.12]);assert.equal(samples,atB+1);paint(0,[0,0],false);
 assert.equal(station.step,3);assert.equal(ink.length,1);assert.equal(F.Draw.mode,"laser");
+const guideDraws=dashed;
 const clickTile=x=>station.click({x:x/1024,y:1-590/640});
 clickTile(120);station.tick(null,false,true,false,false,0.5);assert.equal(station.step,3);
 station.tick(null,false,true,false,false,1.4);assert.equal(station.step,4);
 station.tick(null,false,true,true,false);assert.equal(station.step,4);
 station.tick(null,false,true,false,true);assert.equal(station.step,5);
 station.tick(null,false,true,true,true);assert.equal(station.cue(),"mirror:menu");station.menu();assert.equal(station.step,7);
+assert.equal(dashed,guideDraws,"Die weiteren Spiegelspuren sind nicht vorgezeichnet");
 assert.equal(F.Draw.mode,"paint");
 station.color("gold");line(2);assert.equal(station.step,7);station.color("blue");line(2);assert.equal(station.step,8);
 line(3);assert.equal(station.step,8);station.color("red");line(3);assert.equal(station.step,9);

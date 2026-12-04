@@ -118,6 +118,7 @@
       this.local = new T.Vector3();
       this.modelWorld = new T.Vector3();
       this.trainingBackground = new T.Color("#edf0f3");
+      this.questionBackground = new T.Color("#fafbfc");
       this.group = F.create("a-entity", {}, this.el);
       this.group.object3D.visible = false;
       this.canvas = document.createElement("canvas");
@@ -208,16 +209,15 @@
       this.cursor.visible = false;
       this.previous = null;
       this.target.object3D.visible = phase !== "question";
-      if (this.questionFog) { this.el.object3D.fog = this.previousFog; this.questionFog = null; }
+      this.clearQuestionBackground();
       if (question) {
-        this.previousFog = this.el.object3D.fog;
-        // Kein Overlay vor dem Betrachter: volle Kontraste im Nahbereich.
-        this.questionFog = new T.Fog(0xf9fafb, 1.6, 5.6);
-        this.el.object3D.fog = this.questionFog;
+        this.backgroundBeforeQuestion = this.el.object3D.background;
+        this.el.object3D.background = this.questionBackground;
+        this.questionBackdropActive = true;
       }
       this.floor.object3D.visible = this.grid.visible = phase !== "question";
       this.room = document.getElementById("room-root");
-      if (phase !== "question" && this.room) {
+      if (this.room) {
         if (this.roomVisible === undefined) this.roomVisible = this.room.object3D.visible;
         this.room.object3D.visible = false;
       }
@@ -455,9 +455,15 @@
         }
       }
     },
+    clearQuestionBackground: function () {
+      if (!this.questionBackdropActive) return;
+      this.el.object3D.background = this.backgroundBeforeQuestion;
+      this.backgroundBeforeQuestion = null;
+      this.questionBackdropActive = false;
+    },
     close: function () {
       const returnToSpawn = ["training", "structure-practice", "bragg", "mirror"].includes(this.phase);
-      if (this.questionFog) { this.el.object3D.fog = this.previousFog; this.questionFog = null; }
+      this.clearQuestionBackground();
       if (this.mirror) { this.mirror.dispose(); this.mirror = null; F.Draw?.setMode(this.previousDrawMode || "laser"); }
       this.restoreWalkable?.();
       this.restoreWalkable = null;

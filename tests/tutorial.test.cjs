@@ -27,6 +27,13 @@ component.close();
 assert.equal(F.Tutorial.active, false);
 assert.equal(component.room.object3D.visible, true);
 assert.equal(component.group.object3D.visible, false);
+const initialBackground = {};
+const question = {...component, phase:"question", questionBackdropActive:true, backgroundBeforeQuestion:initialBackground,
+  el:{object3D:{background:{}}}, room:{object3D:{visible:false}}, roomVisible:true};
+question.close();
+assert.equal(question.el.object3D.background,initialBackground);
+assert.equal(question.room.object3D.visible,true);
+assert.equal(question.questionBackdropActive,false);
 let action = 0;
 component.buttons = [{x: 80, w: 380, action() { action++; }}];
 F.Tutorial.active = true;

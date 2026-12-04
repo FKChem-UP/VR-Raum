@@ -87,6 +87,7 @@
   const cues = {3: "play", 4: "slow", 6: "compare", 7: "sweep", 8: "play"};
   const infoScale = (time, target, selected) => selected ? 1.2 : target ?
     1.10 + 0.22 * (1 + Math.cos(time * 2 * Math.PI / 1600)) / 2 : 1;
+  const detectorStatus = (arrived, matched) => !arrived ? "Wellen unterwegs" : matched ? "sichtbarer Reflex" : "kein Reflex";
   const slowBragg = s => s.running && s.speed === 0.5 && geometry(s.angle, s.source).matched;
   function progress(step, near, selected, menu, s, infoOpened = false) {
     return [near, selected, menu, s.running && s.time >= 4, slowBragg(s), infoOpened,
@@ -204,6 +205,11 @@
     const detector = box(0.02, 0.40, 0.35, basic(0x8aa7bc, 0.55), rig);
     const spot = new T.Mesh(keep(new T.SphereGeometry(0.031, 14, 10)), basic(0xffffff));
     detector.add(spot); spot.position.x = -0.018;
+    const statusCard = card(416,88,0.49,0.104);
+    statusCard.mesh.position.set(-0.035, -0.28, 0.19);
+    statusCard.mesh.raycast = () => {};
+    detector.add(statusCard.mesh);
+    let lastStatus;
     const detectorBadge = badge.mesh.clone(); detectorBadge.userData.braggInfo = "detector";
     badges.push(detectorBadge);
     detectorBadge.position.set(0.02, 0.27, 0.14); detector.add(detectorBadge);
@@ -257,6 +263,7 @@
     const ctx = canvas.getContext("2d"); let previous = "", lastFrame = "";
     function update(head, distanceTask, time = 0) {
       if (head && info.mesh.visible) info.mesh.lookAt(head);
+      if (head) statusCard.mesh.lookAt(head);
       for(const marker of badges){const id=marker.userData.braggInfo;
         marker.material=badgeMaterials[id===openInfo?"selected":distanceTask && id==="distance"?"cue":"normal"];
         marker.scale.setScalar(infoScale(time, distanceTask && id==="distance", id===openInfo));
@@ -311,6 +318,15 @@
       }
       const arrived = front >= 2 * L + g.extra;
       spot.visible = arrived && g.matched;
+      const status = detectorStatus(arrived,g.matched);
+      if (status !== lastStatus) {
+        lastStatus = status;
+        const ctx = statusCard.ctx;
+        ctx.fillStyle = "#193947"; ctx.fillRect(0,0,416,88);
+        ctx.fillStyle = !arrived ? "#e3edf2" : g.matched ? "#b6ffc8" : "#ffb9b6";
+        ctx.textAlign = "center"; ctx.font = "bold 42px Arial";
+        ctx.fillText(status,208,59,392); statusCard.texture.needsUpdate = true;
+      }
       const key = `${settings}:${arrived}:${arrived ? Math.floor(state.time * 15) : 0}`;
       if (key === previous) return; previous = key;
       ctx.fillStyle = "#f6fafb"; ctx.fillRect(0, 0, 1024, 368);
@@ -341,5 +357,5 @@
     update();
     return {el, state, update, toggleInfo, dispose() { el.remove(); resources.forEach(resource => resource.dispose()); }};
   }
-  F.Bragg = {station, geometry, lowerPath, waveComparison, wavePoint, initial, advance, command, tasks, hints, cues, progress, angleFor, infoScale};
+  F.Bragg = {station, geometry, lowerPath, waveComparison, wavePoint, initial, advance, command, tasks, hints, cues, progress, angleFor, infoScale, detectorStatus};
 })(window.FKCVR);
