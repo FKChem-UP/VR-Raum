@@ -143,7 +143,8 @@ for (const style of F.CIF.availableStyles(molecule)) {
   assert.equal(group.userData.fkcStyle, style.id);
 }
 assert.equal(JSON.stringify(molecule.atoms), coordinatesBefore);
-assert.throws(() => F.CIF.applyStyle(group, "ellipsoid"), /Nicht unterstützter/);
+F.CIF.applyStyle(group, "ellipsoid");
+assert.equal(group.userData.fkcStyle,"ball-stick","Ohne ADP bleibt Kugel-Stab verfügbar");
 F.CIF.applyStyle(group, "space-filling");
 assert.equal(atomMesh.scale.x, 1.70);
 F.CIF.applyStyle(group, "ball-stick");
@@ -217,8 +218,8 @@ const renamed = F.CIF.createStructure(coSource.replace(/\bCo1\b/g, "Metalzentrum
 assert.equal(renamed.atoms[0].element, "Co");
 assert.equal(renamed.atoms[0].cifLabel, "Metalzentrum", "Importer erkennt Co ohne Co-Präfix im Atomlabel");
 assert.equal(renamed.bonds.length, 6);
-assert.equal(F.CIF.availableStyles(coordination).length, 5);
-assert.equal(F.CIF.availableStyles(coCell).length, 4);
+assert.equal(F.CIF.availableStyles(coordination).length, 6);
+assert.equal(F.CIF.availableStyles(coCell).length, 5);
 assert.equal(F.CIF.availableStyles(molecule).length, 4);
 assert.throws(() => F.CIF.createStructure(source, "coordination"), /nicht verfügbar/);
 const polyMesh = {userData: {fkcPolyhedron: coordination.polyhedra[0]}, visible: false};

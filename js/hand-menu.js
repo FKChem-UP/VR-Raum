@@ -750,6 +750,10 @@
             row([tile("Randmoleküle vervollständigen",()=>F.CIF.setCompleteCell(model,structure.mode!=="cell-complete"),structure.mode==="cell-complete")]);
         }else if(page==="styles"){
           text("Style wählen");grid(styles.map(s=>({...tile(s.title || s.id,()=>F.CIF.setStyle(model,s.id),s.id===(model.fkcStyle||"ball-stick")),kind:s.id})));
+          if(styles.some(s=>s.id==="ellipsoid")){
+            text("Ellipsoide: 50-%-Auslenkungsfläche",false);
+            text("Kleine Kugeln: keine gültigen anisotropen Daten.",false);
+          }
         }else if(page==="measure"){
           text("Messen · erneut drücken zum Beenden");
           const ids=["distance","angle","torsion"];

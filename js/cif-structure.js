@@ -74,6 +74,70 @@
   const cartesian = (fractional, matrix) => [0, 1, 2].map(axis =>
     fractional.reduce((sum, value, i) => sum + value * matrix[i][axis], 0));
 
+  const axes = [0,1,2];
+  const identity = axes.map(i=>axes.map(j=>Number(i===j)));
+  const transpose = a=>axes.map(i=>axes.map(j=>a[j][i]));
+  const multiply = (a,b)=>axes.map(i=>axes.map(j=>axes.reduce((s,k)=>s+a[i][k]*b[k][j],0)));
+  const cross = (a,b)=>axes.map(i=>a[(i+1)%3]*b[(i+2)%3]-a[(i+2)%3]*b[(i+1)%3]);
+  function readADPs({loops}) {
+    const result=new Map();
+    for(const loop of loops){
+      if(!loop.names.some(name=>["_atom_site_aniso_label","_atom_site_anisotrop.id"].includes(name)))continue;
+      for(const row of loop.rows){
+        const label=row._atom_site_aniso_label??row["_atom_site_anisotrop.id"];
+        for(const type of ["u","b"]){
+          try{
+            const entries=["11","22","33","23","13","12"].map(ij=>numeric(row[`_atom_site_aniso_${type}_${ij}`]??
+              row[`_atom_site_anisotrop.${type}[${ij[0]}][${ij[1]}]`]));
+            result.set(label,entries.map(v=>type==="b"?v/(8*Math.PI**2):v));
+            break;
+          }catch{ /* Incomplete/unknown ADP; positions remain usable. */ }
+        }
+      }
+    }
+    return result;
+  }
+
+  function principalAxes(input) {
+    const a=input.map(row=>row.slice()), v=identity.map(row=>row.slice());
+    if(a.flat().some(n=>!Number.isFinite(n)))return null;
+    const magnitude=Math.max(...a.flat().map(Math.abs));
+    if(!magnitude)return null;
+    // Symmetric 3×3 Jacobi diagonalization, no external eigensolver.
+    for(let iteration=0;iteration<32;iteration++){
+      const [p,q]=[[0,1],[0,2],[1,2]].sort((i,j)=>Math.abs(a[j[0]][j[1]])-Math.abs(a[i[0]][i[1]]))[0];
+      if(Math.abs(a[p][q])<=magnitude*1e-13)break;
+      const angle=.5*Math.atan2(2*a[p][q],a[q][q]-a[p][p]), c=Math.cos(angle), s=Math.sin(angle);
+      const rot=identity.map(row=>row.slice());rot[p][p]=rot[q][q]=c;rot[p][q]=s;rot[q][p]=-s;
+      const next=multiply(multiply(transpose(rot),a),rot), basis=multiply(v,rot);
+      for(const i of axes){a[i]=next[i];v[i]=basis[i];}
+    }
+    if(axes.some(i=>a[i][i]<=magnitude*1e-12))return null;
+    // χ²(3) median: 50 % probability surface, semiaxes in Å.
+    return {radii:axes.map(i=>Math.sqrt(2.365973884*a[i][i])), basis:transpose(v)};
+  }
+
+  function adpProjector(adps,cell) {
+    const volume=cell[0].reduce((s,x,i)=>s+x*cross(cell[1],cell[2])[i],0);
+    const inverse=axes.map(i=>cross(cell[(i+1)%3],cell[(i+2)%3]).map(v=>v/volume));
+    const scaled=cell.map((v,i)=>v.map(x=>x*Math.hypot(...inverse[i])));
+    const p=transpose(scaled), basis=transpose(cell), cache=new Map();
+    return (label,operation="x,y,z")=>{
+      const u=adps.get(label);
+      if(!u)return null;
+      const key=label+"\0"+operation;
+      if(cache.has(key))return cache.get(key);
+      const origin=symmetryPoint([0,0,0],operation);
+      const rotation=transpose(identity.map(e=>symmetryPoint(e,operation).map((x,i)=>x-origin[i])));
+      // CIF exponent uses a*, b*, c*. Convert with A·diag(|a*|,…),
+      // then apply the Cartesian part of the symmetry operation A R A⁻¹.
+      const r=multiply(multiply(multiply(basis,rotation),inverse),p);
+      const [xx,yy,zz,yz,xz,xy]=u;
+      const result=principalAxes(multiply(multiply(r,[[xx,xy,xz],[xy,yy,yz],[xz,yz,zz]]),transpose(r)));
+      cache.set(key,result);return result;
+    };
+  }
+
   function symmetryPoint(point, operation) {
     return operation.toLowerCase().replace(/\s/g, "").split(",").map(expression => {
       const terms = expression.match(/[+-]?[^+-]+/g) || [];
@@ -97,15 +161,15 @@
     const operations = [...rows("_space_group_symop_operation_xyz"),...rows("_symmetry_equiv_pos_as_xyz")]
       .map(row => row._space_group_symop_operation_xyz || row._symmetry_equiv_pos_as_xyz);
     if (!operations.length) throw new Error("Symmetrieoperationen fehlen.");
-    const adps = new Map(rows("_atom_site_aniso_label").map(row => [row._atom_site_aniso_label,
-      ["11", "22", "33", "23", "13", "12"].map(key => numeric(row["_atom_site_aniso_u_" + key]))]));
+    const adps = readADPs(parsed), projectADP=adpProjector(adps,matrix);
     const atoms = rows("_atom_site_label").map((row, i) => {
       const fractional = ["x", "y", "z"].map(axis => numeric(row["_atom_site_fract_" + axis]));
       return {id: "site-" + (i + 1), cifLabel: row._atom_site_label,
         element: row._atom_site_type_symbol, fractional,
         positionAngstrom: cartesian(fractional, matrix),
         occupancy: numeric(row._atom_site_occupancy),
-        uAnisoCIF: adps.get(row._atom_site_label) || null};
+        uAnisoCIF: adps.get(row._atom_site_label) || null,
+        ellipsoid:projectADP(row._atom_site_label)};
     });
     const sites = new Map(atoms.map(atom => [atom.cifLabel, atom]));
     function fractionalImage(label, code) {
@@ -138,7 +202,7 @@
       end: fractionalImage(row._geom_hbond_atom_site_label_a, row._geom_hbond_site_symmetry_a)
     }));
     const volume = matrix[0][0] * matrix[1][1] * matrix[2][2];
-    return {atoms, bonds, hydrogenContacts, operations, lengths, angles, matrix, volume,
+    return {atoms, bonds, hydrogenContacts, operations, lengths, angles, matrix, volume, projectADP,
       spaceGroup: parsed.values["_space_group_name_h-m_alt"] || parsed.values["_symmetry_space_group_name_h-m"], parsed};
   }
   function reconstructCoHeavy(structure, includeHydrogen = false) {
@@ -285,7 +349,8 @@
         const fractional = symmetryPoint(site.fractional, operation).map(wrap);
         if (locate(site.cifLabel, fractional) !== -1) return;
         atoms.push({...site, id: "co-cell-" + (atoms.length + 1), modelNumber: atoms.length + 1,
-          symmetryIndex, fractional, positionAngstrom: cartesian(fractional, structure.matrix)});
+          symmetryIndex, fractional, positionAngstrom: cartesian(fractional, structure.matrix),
+          ellipsoid:structure.projectADP(site.cifLabel,operation)});
       });
     }
     const bonds = [];
@@ -471,5 +536,5 @@
     }
     return candidates.sort((a,b) => a.minimumDistanceAngstrom - b.minimumDistanceAngstrom);
   }
-  F.CIFStructure = {parse, numeric, cellMatrix, cartesian, symmetryPoint, read, reconstructCoHeavy, createCoStructure, createBondedStructure, cellComponents, environmentCandidates, completeCell};
+  F.CIFStructure = {parse, numeric, cellMatrix, cartesian, symmetryPoint, readADPs, adpProjector, read, reconstructCoHeavy, createCoStructure, createBondedStructure, cellComponents, environmentCandidates, completeCell};
 })(window.FKCVR = window.FKCVR || {});

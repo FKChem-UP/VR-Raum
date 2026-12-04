@@ -3,10 +3,11 @@
 (function (F) {
   function read(source, {explicit = false, maxPositions = 512, labels = null, mergeTolerance = 0} = {}) {
     const {parse, numeric, cellMatrix, cartesian, symmetryPoint} = F.CIFStructure;
-    const {values, loops} = parse(source);
+    const parsed = parse(source), {values, loops} = parsed;
     const lengths = ["a", "b", "c"].map(axis => numeric(values["_cell_length_" + axis]));
     const angles = ["alpha", "beta", "gamma"].map(axis => numeric(values["_cell_angle_" + axis]));
     const matrix = cellMatrix(lengths, angles);
+    const projectADP=F.CIFStructure.adpProjector(F.CIFStructure.readADPs(parsed),matrix);
     const sites = loops.find(loop => loop.names.includes("_atom_site_fract_x"));
     const symmetry = loops.find(loop => loop.names.includes("_symmetry_equiv_pos_as_xyz") ||
       loop.names.includes("_space_group_symop_operation_xyz"));
@@ -38,7 +39,7 @@
         const modelNumber = atoms.length + 1;
         if (modelNumber > maxPositions) throw new Error("Zu viele Positionen für die Zellansicht.");
         atoms.push({id: "site-" + modelNumber, modelNumber, cifLabel: label, element, occupancy, fractional,
-          positionAngstrom: cartesian(fractional, matrix)});
+          positionAngstrom: cartesian(fractional, matrix),ellipsoid:projectADP(label,operation)});
       }
     }
     if (labels && [...labels].some(label=>!atoms.some(atom=>atom.cifLabel===label))) {
@@ -285,7 +286,7 @@
       }
       const occupancy=entries.reduce((sum,a)=>sum+a.occupancy,0);
       if(occupancy>1.00001)throw new Error("Überlagerte Plätze besitzen zusammen mehr als 100 % Besetzung.");
-      return {...entries[0],occupancy,siteOccupants:entries.map(a=>({element:a.element,occupancy:a.occupancy})),
+      return {...entries[0],occupancy,ellipsoid:null,siteOccupants:entries.map(a=>({element:a.element,occupancy:a.occupancy})),
         displayLabel:entries.map(a=>`${a.element} ${Math.round(100*a.occupancy)} %`).concat(
           occupancy < 0.99999 ? [`leer ${Math.round(100*(1-occupancy))} %`] : []).join(" / ")};
     });

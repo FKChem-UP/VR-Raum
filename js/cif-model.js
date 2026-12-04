@@ -264,6 +264,9 @@
 
     const atoms = [];
 
+    const S=F.CIFStructure;
+    const projectADP=S&&/_atom_site_aniso(?:_label|trop\.id)/i.test(source)
+      ? S.adpProjector(S.readADPs(S.parse(source)),S.cellMatrix(lengths,angles)) : null;
     atomLoop.rows.forEach(row => {
       if (row._atom_site_type_symbol !== "C") {
         fail("Dieser erste Test unterstützt ausschließlich Kohlenstoff.");
@@ -300,6 +303,7 @@
           cifLabel: row._atom_site_label,
           symmetryId: operation.id,
           symmetryExpression: operation.expression,
+          ellipsoid:projectADP?.(row._atom_site_label,operation.expression),
           fractional: position
         });
       });
@@ -459,6 +463,7 @@
         cifLabel: original.cifLabel,
         symmetryId: original.symmetryId,
         symmetryExpression: original.symmetryExpression,
+        ellipsoid: original.ellipsoid,
         fractional: original.fractional.slice(),
         cellShift: unfolded.map(
           (value, axis) => Math.round(value - original.fractional[axis])
@@ -747,13 +752,27 @@
         loop.names.includes("_atom_site_type_symbol") && loop.names.includes("_atom_site_fract_x"));
       // Das Elementsymbol ist unabhängig vom frei vergebenen CIF-Atomlabel.
       if (sites && sites.rows.some(row => row._atom_site_type_symbol === "Co")) {
-        const structure = F.CIFStructure.createCoStructure(source, mode, parsed);
-        return mode === "cell" ? expandableCell(structure) : structure;
+        try {
+          const structure = F.CIFStructure.createCoStructure(source, mode, parsed);
+          return mode === "cell" ? expandableCell(structure) : structure;
+        }catch(error){if(!F.StructureCell||!["cell","molecule"].includes(mode))throw error;}
       }
     }
     // Auch die Zellansicht muss die Einzelkäfigprüfungen bestehen.
     if (mode === "coordination") fail("Koordinationsansicht für diese Struktur nicht verfügbar.");
-    const molecule = extractMolecule(readStructure(source));
+    let molecule;
+    try{molecule=extractMolecule(readStructure(source));}
+    catch(error){
+      // Generic positional fallback for ADP-bearing small-molecule CIFs.
+      // Do not invent bonds or assume that a cell is a single molecule.
+      if(!F.StructureCell||!["cell","molecule"].includes(mode)||!/_atom_site_aniso(?:_label|trop\.id)/i.test(source))throw error;
+      const parsed=F.CIFStructure.parse(source);
+      const space=parsed.values["_space_group_name_h-m_alt"]||parsed.values["_symmetry_space_group_name_h-m"]||"";
+      const hasOperations=parsed.loops.some(loop=>loop.names.some(name=>["_space_group_symop_operation_xyz","_symmetry_equiv_pos_as_xyz"].includes(name)));
+      const explicit=!hasOperations&&(/^p\s*1$/i.test(space.trim())||String(parsed.values._space_group_it_number||parsed.values._symmetry_int_tables_number)==="1");
+      const cell=F.StructureCell.occupiedSites(F.StructureCell.read(source,{maxPositions:600,explicit}));
+      return {...cell,measurePositions:true};
+    }
     const cell = {
       ...molecule,
       mode:"cell",
@@ -796,7 +815,8 @@
     {id: "space-filling", title: "Space-Filling", atomRadius: 1.70, bondRadius: 0},
     {id: "wires", title: "Wires", atomRadius: 0.025, bondRadius: 0.025},
     {id: "capped-sticks", title: "Capped Sticks", atomRadius: 0.14, bondRadius: 0.14},
-    {id: "polyhedral", title: "Polyhedral", atomRadius: 0.32, bondRadius: 0.10}
+    {id: "polyhedral", title: "Polyhedral", atomRadius: 0.32, bondRadius: 0.10},
+    {id: "ellipsoid", title: "Ellipsoide · 50 %", atomRadius: 0.10, bondRadius: 0.045}
   ];
   const elements = {
     H: {color: "#eeeeee", vdw: 1.20}, C: {color: "#515151", vdw: 1.70},
@@ -852,7 +872,11 @@
   }
 
   function availableStyles(structure) {
-    return styles.filter(style => style.id !== "polyhedral" || structure && structure.polyhedra && structure.polyhedra.length);
+    return styles.filter(style => {
+      if(style.id==="polyhedral")return !!structure?.polyhedra?.length;
+      if(style.id==="ellipsoid")return structure?.atoms?.some(atom=>atom.ellipsoid&&!atom.siteOccupants);
+      return true;
+    });
   }
 
   function cellAxisVectors(structure) {
@@ -862,7 +886,7 @@
 
   function applyStyle(group, styleId) {
     if (group.userData.fkcEnvironment) group.userData.fkcEnvironment.refresh = true;
-    if (styleId === "polyhedral" && !availableStyles(group.userData.fkcStructure).some(style => style.id === styleId)) {
+    if (["polyhedral","ellipsoid"].includes(styleId) && !availableStyles(group.userData.fkcStructure).some(style => style.id === styleId)) {
       styleId = "ball-stick";
     }
     const style = styles.find(entry => entry.id === styleId);
@@ -882,8 +906,18 @@
           !(group.userData.fkcHideHydrogen && mesh.userData.fkcAtom.element === "H");
         // 1,70 Å: verwendete Van-der-Waals-Radiuskonvention für Kohlenstoff.
         // Die übrigen Radien sind rein visuelle Darstellungsradien.
-        const element = elements[mesh.userData.fkcAtom.element];
-        if (!element) throw new Error("Unbekanntes Darstellungselement.");
+        const element = elements[mesh.userData.fkcAtom.element] || {vdw:1.7};
+        const atom=mesh.userData.fkcAtom, ellipsoid=!atom.siteOccupants&&atom.ellipsoid;
+        if(styleId==="ellipsoid"&&ellipsoid){
+          if(!mesh.userData.fkcEllipsoidRotation){
+            const matrix=new T.Matrix4().makeBasis(...ellipsoid.basis.map(vector=>new T.Vector3(...vector)));
+            mesh.userData.fkcEllipsoidRotation=new T.Quaternion().setFromRotationMatrix(matrix);
+          }
+          mesh.quaternion.copy(mesh.userData.fkcEllipsoidRotation);
+          mesh.scale.set(...ellipsoid.radii);
+          return;
+        }
+        if(ellipsoid)mesh.quaternion?.identity();
         mesh.scale.setScalar(styleId === "space-filling" ? (group.userData.fkcStructure?.touchingRadius || element.vdw) :
           styleId === "ball-stick" ? style.atomRadius * (group.userData.fkcAtomScale || 1) *
             (mesh.userData.fkcAtom.element === "H" ? 0.5 : 1) : style.atomRadius);
@@ -1223,7 +1257,7 @@
       if(!mixedGeometries.has(key)){
         const geometry=sphere.toNonIndexed();
         const positions=geometry.getAttribute("position");
-        const colors=occupants.slice(0,2).map(site=>new T.Color(({Hg:"#ce4686",Ag:"#36cbe8"})[site.element] || elements[site.element].color));
+        const colors=occupants.slice(0,2).map(site=>new T.Color(({Hg:"#ce4686",Ag:"#36cbe8"})[site.element] || elements[site.element]?.color || "#a6aebb"));
         const values=[];
         for(let i=0;i<positions.count;i+=3){
           const color=colors[positions.getX(i)+positions.getX(i+1)+positions.getX(i+2)>=0?0:1];
@@ -1252,9 +1286,8 @@
 
     structure.atoms.forEach(atom => {
       if (!atomMaterials.has(atom.element)) {
-        if (!elements[atom.element]) throw new Error("Unbekanntes Darstellungselement: " + atom.element);
         atomMaterials.set(atom.element, new T.MeshStandardMaterial({name: "CIF-" + atom.element,
-          color: elements[atom.element].color, roughness: 0.45, metalness: 0}));
+          color: elements[atom.element]?.color || "#a6aebb", roughness: 0.45, metalness: 0}));
       }
       const atomMaterial = atom.siteOccupants ? mixedMaterial : atomMaterials.get(atom.element);
       const mesh = new T.Mesh(atom.siteOccupants ? mixedSphere(atom.siteOccupants) : sphere, atomMaterial);
