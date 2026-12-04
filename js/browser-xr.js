@@ -690,22 +690,6 @@
 
        if (vr) vr.disabled = !ready || !support.vr;
 
-    const quickVR = document.getElementById("quick-vr");
-
-    if (quickVR) {
-      quickVR.style.display = immersive() ? "none" : "flex";
-      quickVR.disabled = !ready || !support.checked;
-      quickVR.style.opacity = quickVR.disabled ? "0.5" : "1";
-      quickVR.style.cursor = quickVR.disabled ? "wait" : "pointer";
-
-      quickVR.title = !support.checked
-        ? "VR-Unterstützung wird geprüft …"
-        : support.starting
-          ? "VR wird gestartet …"
-          : support.vr
-            ? "VR-Modus starten"
-            : "VR nicht verfügbar – für Hinweise klicken";
-    }
 
   }
 
@@ -758,12 +742,12 @@
     refreshStartButtons();
   }
 
-  async function startVR() {
+  async function startVR({automatic=false} = {}) {
     if (
       support.starting ||
       !scene.hasLoaded ||
       !scene.renderer
-    ) return;
+    ) return false;
 
     const xr = scene.renderer.xr;
 
@@ -771,17 +755,18 @@
       availabilityMessage(
         "Es läuft bereits eine XR-Sitzung. Bitte zuerst verlassen."
       );
-      return;
+      return false;
     }
 
     if (!support.vr) {
+      if(automatic)return false;
       const message =
         "VR ist hier nicht verfügbar. Bitte die HTTPS-Seite " +
         "in einem WebXR-fähigen Headset-Browser öffnen.";
 
       availabilityMessage(message);
       F.setStatus(message);
-      return;
+      return false;
     }
 
 
@@ -792,7 +777,12 @@
 
     try {
       await scene.enterVR();
+      return true;
     } catch (error) {
+      if(automatic){
+        availabilityMessage("Bitte zum Fortsetzen auf „VR starten“ klicken.");
+        return false;
+      }
       console.error("VR-Start fehlgeschlagen:", error);
 
       const reason = error && error.message
@@ -806,11 +796,14 @@
       F.setStatus(
         "VR-Start fehlgeschlagen. Browser und Berechtigungen prüfen."
       );
+      return false;
     } finally {
       support.starting = false;
       refreshStartButtons();
     }
   }
+
+  F.BrowserVR={start:()=>startVR({automatic:true})};
 
   /*
    * ============================================================
@@ -879,8 +872,7 @@
   function initializeInterface() {
     bindDesktopControls();
 
-      bindButton("start-vr", startVR);
-    bindButton("quick-vr", startVR);
+    bindButton("start-vr", () => startVR());
 
 
     checkSupport();

@@ -743,19 +743,6 @@
     },
 
     bindInterface: function () {
-      const select = document.getElementById("room-select");
-
-      [...F.rooms, F.StructureRoom.config].forEach(room => {
-        const option = document.createElement("option");
-        option.value = room.id;
-        option.textContent = room.title;
-        select.appendChild(option);
-      });
-
-      document.getElementById("enter-room").onclick = () => {
-        this.changeRoom(select.value);
-      };
-
       document.getElementById("home").onclick = () => {
         this.changeRoom("welcome");
       };
@@ -925,7 +912,6 @@
         this.positionAtSpawn(builtRoom.spawn);
 
         document.getElementById("current-room").textContent = config.title;
-        document.getElementById("room-select").value = id;
 
         F.setStatus(
           window.isSecureContext

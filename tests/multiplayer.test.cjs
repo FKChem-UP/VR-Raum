@@ -15,7 +15,8 @@ async function testClientOptIn() {
   const ui = new Map();
   const requests = [];
   let gateCode=null;
-  const F = {app: {currentId: "welcome"}, AvatarProfile};
+  let vrStarts=0;
+  const F = {app: {currentId: "welcome"}, AvatarProfile, BrowserVR:{start(){vrStarts++;}}};
   ui.set("multiplayer-name", {value: "  Laborfuchs  ", addEventListener() {}});
   for (const [key, values] of Object.entries(AvatarProfile.choices)) {
     ui.set("multiplayer-" + key, {value: values[0], options: values.map(value => ({value})), addEventListener() {}});
@@ -70,6 +71,7 @@ async function testClientOptIn() {
   assert.equal(client.button.disabled, true);
   await client.toggle(); // Doppelklick startet keine zweite Prüfung.
   await pending;
+  assert.equal(vrStarts,1,"Erst nach bestätigtem Beitritt einmal VR starten");
   assert.equal(client.accessToken, "test-session");
   assert.equal(client.codeInput.value, "");
   assert.deepEqual(requests.at(-1).body, {room: "welcome", accessToken: "test-session"});
@@ -112,6 +114,8 @@ async function testClientOptIn() {
   assert.equal(client.inputs.form.disabled, false);
   assert.equal(requests.at(-1).body.endSession, true);
   assert.equal(client.status.textContent, "Einzelmodus");
+  client.enterSingle();
+  assert.equal(vrStarts,2,"Einzelzutritt startet VR ohne Anmeldung");
 }
 
 async function test() {

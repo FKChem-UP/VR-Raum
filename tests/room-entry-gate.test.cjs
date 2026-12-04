@@ -10,7 +10,8 @@ function page(storage) {
   let submit, forget, reloaded=0, unlocked = 0;
   const elements = {"room-access": {}, "room-access-password": {value:"",focus(){}}, "room-access-status": {},
     "room-access-form": {addEventListener(event,fn){assert.equal(event,"submit");submit=fn;}},
-    "room-access-remember":{checked:false}, "room-access-forget":{addEventListener(_event,fn){forget=fn;}}};
+    "room-access-remember":{checked:false}, "room-access-forget":{addEventListener(_event,fn){forget=fn;}},
+    panel:{scrollTop:250}, "single-entry":{focus(options){this.noScroll=options.preventScroll;}}};
   const classes = new Set(["fkc-entry-locked"]);
   const window={location:{reload(){reloaded++;}}};
   vm.runInNewContext(source,{window,crypto:webcrypto,TextEncoder,Event,localStorage:storage,document:{
@@ -29,6 +30,8 @@ async function test(){
   assert.ok(first.classes.has("fkc-entry-locked"));assert.equal(first.unlocked,0);assert.equal(values.size,0);
   await first.enter("golm");
   assert.ok(!first.classes.has("fkc-entry-locked"));assert.equal(first.unlocked,1);
+  assert.equal(first.elements.panel.scrollTop,0);
+  assert.equal(first.elements["single-entry"].noScroll,true);
   assert.equal(first.elements["room-access-password"].value,"");
   assert.equal(first.code(),"golm");assert.equal(values.size,0);
   assert.equal(page(storage).unlocked,0);

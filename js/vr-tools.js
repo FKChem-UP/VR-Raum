@@ -1409,8 +1409,7 @@
 
         if(!F.Teaching?.vrLeader)text(
           "Raum wechseln: Menü schließen und eine Raumtafel\n" +
-          "mit Laser + Trigger auswählen.\n" +
-          "Am PC bleibt die Raumwahl im Browserpanel verfügbar."
+          "mit Laser + Trigger auswählen. Am PC eine Raumtafel anklicken."
         );
       }
 

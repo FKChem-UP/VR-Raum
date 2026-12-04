@@ -51,13 +51,16 @@
       this.inputs = Object.fromEntries(["name", ...fields].map(key => [key, document.getElementById("multiplayer-" + key)]));
       this.urlInput.value = new URLSearchParams(window.location.search).get("multiplayer") ||
         "https://fkc-vr-multiplayer.onrender.com";
-      this.toggle = () => this.endpoint ? this.leave() : this.join();
+      this.toggle = async () => {
+        if(this.endpoint)return this.leave();
+        await this.join();
+        if(this.endpoint)await F.BrowserVR?.start();
+      };
       this.enterSingle = () => {
         if(this.endpoint||this.accessRequest)this.leave();
         this.codeInput.value="";
         this.status.textContent="Einzelmodus · am PC direkt erkunden oder VR starten.";
-        const start=document.getElementById("start-vr");
-        (start&&!start.disabled?start:document.getElementById("room-select"))?.focus();
+        F.BrowserVR?.start();
       };
       this.single?.addEventListener("click",this.enterSingle);
       this.exit = () => { if (this.endpoint) this.leave(); };
@@ -68,7 +71,7 @@
       this.changed = () => this.drawPreview();
       this.rotatePreview = () => { this.previewBack = !this.previewBack; this.drawPreview(); };
       this.roll = () => this.randomizeAvatar();
-      this.codeKey = event => { if (event.key === "Enter" && !event.repeat && !this.endpoint) this.join(); };
+      this.codeKey = event => { if (event.key === "Enter" && !event.repeat && !this.endpoint) this.toggle(); };
       this.serverChanged = () => this.leave();
       this.turn.addEventListener("click", this.rotatePreview);
       this.dice.addEventListener("click", this.roll);

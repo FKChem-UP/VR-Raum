@@ -21,7 +21,9 @@
   function unlock() {
     document.documentElement.classList.remove("fkc-entry-locked");
     gate.hidden = true;
-    document.getElementById("room-select")?.focus();
+    document.getElementById("single-entry")?.focus({preventScroll:true});
+    const sidebar=document.getElementById("panel");
+    if(sidebar)sidebar.scrollTop=0;
     document.dispatchEvent(new Event("fkc-entry-unlocked"));
   }
   form.addEventListener("submit", async event => {

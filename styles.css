@@ -12,7 +12,7 @@ body {
   display: none !important;
 }
 
-.fkc-spectating #panel, .fkc-spectating #quick-vr { display:none !important; }
+.fkc-spectating #panel { display:none !important; }
 .fkc-spectating a-scene { pointer-events:none; }
 .entry-actions { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
 .entry-actions #spectator-toggle { grid-column:1 / -1; }
@@ -109,18 +109,6 @@ body {
 }
 
 #current-room {
-  font-weight: bold;
-}
-
-.room-selection {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 7px;
-}
-
-.room-selection label {
-  grid-column: 1 / -1;
-  font-size: 13px;
   font-weight: bold;
 }
 
