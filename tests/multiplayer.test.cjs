@@ -205,15 +205,16 @@ async function test() {
     assert.deepEqual((await watching("gone")).peers,[]);
     const image="data:image/jpeg;base64,AAAA";
     const panel={pose:state.head,image,scale:1.15};
+    const webpPanel={...panel,image:"data:image/webp;base64,AAAA"};
     const viewerRay=[0,1.5,4,0,1.5,2];
     await wait(80);
-    const learning=await ok({...state,token:b.token,handMenu:panel,viewerRay,
+    const learning=await ok({...state,token:b.token,handMenu:webpPanel,viewerRay,
       tutorial:{phase:"bragg",board:panel,text:{title:"Aufgabe",summary:"x".repeat(490)},bragg:{source:"mo",angle:21,time:2}}});
     assert.equal(learning.self,b.self);assert.deepEqual(learning.peers,[]);
     const followed=await watching(b.self);
     assert.equal(followed.roster.find(p=>p.id===b.self).tutorial,true);
     const learner=followed.peers.find(p=>p.id===b.self);
-    assert.deepEqual(learner.handMenu,panel);assert.deepEqual(learner.pointing,viewerRay);
+    assert.deepEqual(learner.handMenu,webpPanel);assert.deepEqual(learner.pointing,viewerRay);
     assert.equal(learner.tutorial.phase,"bragg");assert.deepEqual(learner.tutorial.board,panel);
     assert.equal(learner.tutorial.text,undefined,"Keine zusätzliche Aufgabenzeile im Zuschauerprotokoll");
     assert.ok(!(await watching(a.self)).peers.some(p=>p.id===b.self));

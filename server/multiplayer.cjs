@@ -39,7 +39,7 @@ function createServer(origin, accessCode, leaderCode) {
     ({id, head, left, right, hands, profile, leader, pointing:policy.laser&&!leader?null:pointing, annotations, ink});
   const phases = ["question","training","structure-practice","bragg","mirror"];
   const panel = value => value && pose(value.pose) && typeof value.image === "string" && value.image.length <= 7600 &&
-    /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value.image) ? {pose:value.pose,image:value.image,
+    /^data:image\/(?:jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value.image) ? {pose:value.pose,image:value.image,
       scale:Number.isFinite(value.scale)?Math.max(.75,Math.min(1.25,value.scale)):1} : null;
   function tutorial(value) {
     if (!value || !phases.includes(value.phase)) return null;

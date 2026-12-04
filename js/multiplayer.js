@@ -479,10 +479,11 @@
       let cache=this.panelSnapshots.get(canvas);
       if(!cache||(revision===null?time>=cache.next:revision!==cache.revision)){
         const thumb=this.panelThumb ||= document.createElement("canvas");
-        let image;
-        for(const width of [420,328,260,196,150,112]){
+        let image=null;
+        for(const width of [520,420,328,260,196,150,112]){
           thumb.width=width;thumb.height=Math.round(width*canvas.height/canvas.width);
-          const ctx=thumb.getContext("2d");ctx.drawImage(canvas,0,0,thumb.width,thumb.height);
+          const ctx=thumb.getContext("2d");ctx.imageSmoothingQuality="high";
+          ctx.drawImage(canvas,0,0,thumb.width,thumb.height);
           ctx.lineWidth=2;ctx.lineCap="round";
           for(const stroke of strokes){
             ctx.strokeStyle=stroke.color||"#365c78";ctx.beginPath();
@@ -491,10 +492,18 @@
             stroke.points.forEach(([x,y],i)=>{if(i)ctx.lineTo(x*thumb.width,(1-y)*thumb.height);else ctx.moveTo(x*thumb.width,(1-y)*thumb.height);});
             ctx.stroke();
           }
-          image=thumb.toDataURL("image/jpeg",width<=150?.40:.52);
-          if(image.length<=7600&&image.startsWith("data:image/jpeg;base64,"))break;
+          if(this.panelWebP!==false){
+            const webp=thumb.toDataURL("image/webp",.72);
+            this.panelWebP=webp.startsWith("data:image/webp;base64,");
+            if(this.panelWebP&&webp.length<=7600){image=webp;break;}
+          }
+          // Browsers without WebP encoding return PNG; retain a JPEG fallback.
+          if(!this.panelWebP||width<=196){
+            const jpeg=thumb.toDataURL("image/jpeg",width<=150?.40:.62);
+            if(jpeg.length<=7600&&jpeg.startsWith("data:image/jpeg;base64,")){image=jpeg;break;}
+          }
         }
-        cache={image:image.length<=7600?image:null,next:time+400,revision};this.panelSnapshots.set(canvas,cache);
+        cache={image,next:time+400,revision};this.panelSnapshots.set(canvas,cache);
       }
       return cache.image ? {pose:pack(object.getWorldPosition(this.position),object.getWorldQuaternion(this.quaternion)),
         image:cache.image,scale:object.scale.x} : null;

@@ -105,7 +105,9 @@
         if(!peer){
           this.presentation?.clear();
           this.pose=null; this.snap=true; this.client.clearModels(); this.client.showPeers([]);
-          this.status.textContent=this.follow?"Person nicht mehr verfügbar. Bitte neu auswählen.":result.roster.length?"Person auswählen.":"Noch niemand im VR-Modus verbunden.";
+          this.status.textContent=this.follow?"Person nicht mehr verfügbar. Bitte neu auswählen.":result.roster.length?"Person auswählen.":this.leader?
+            "Noch niemand im VR-Modus verbunden. Am Headset nach dem Beitritt VR starten.":
+            "Keine Lehrleitung im VR-Modus. Normale Zuschauer können nur der Lehrleitung folgen. Für ein normales Headset mit Leitungspasswort neu starten.";
           return;
         }
         if(F.app.currentId!==result.room){
