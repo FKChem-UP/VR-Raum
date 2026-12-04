@@ -29,13 +29,14 @@
     opacity: 0.35,
     // Raumwechsel-Poster und Bedienelemente sind keine Zeichenflächen.
     surfaceHit(hit) {
-      if (this.mode !== "paint" || F.Tutorial?.active || !hit || !hit.normal) return null;
+      if (this.mode !== "paint" || F.Teaching?.locked("paint") || F.Tutorial?.active || !hit || !hit.normal) return null;
       if (hit.el?.closest?.("[data-room-id]") || hit.el?.dataset?.roomId || hit.mesh?.userData.fkcConstruction) return null;
       if (hit.type === "model" || hit.type === "surface") return hit;
       return null;
     },
     setMode(mode) {
       if (!["laser", "paint"].includes(mode)) return;
+      if(mode==="paint"&&F.Teaching?.locked("paint")&&!F.Tutorial?.active)return;
       if (mode === "paint") F.AtomPlane?.cancel();
       if (mode === "paint") F.StructureAnalysis?.cancel();
       this.mode = mode;

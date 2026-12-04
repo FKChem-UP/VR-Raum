@@ -55,6 +55,33 @@
     return {group, dispose: p.dispose};
   }
 
+  function animalHead(p,head,form,dark){
+    const fur=p.material(({fox:"#c46b36",rabbit:"#b7a38d",cat:"#d49f52",bear:"#85553a",owl:"#876746",panda:"#ece9e0",
+      mouse:"#b19083",penguin:"#253749",koala:"#8c9ba5"})[form]);
+    const cream=p.material("#f0e2cb"), inner=p.material("#d39689");
+    const skull=p.oval(head,fur,[0,-.025,.032],[.105,.107,.094]);skull.name=`animal-${form}`;
+    for(const side of [-1,1]){
+      if(["owl","panda","penguin"].includes(form))p.oval(head,form==="panda"?dark:cream,[side*.042,.004,-.052],[.039,.041,.019]);
+      p.oval(head,form==="panda"?cream:dark,[side*.042,.007,-.069],[.012,.015,.009]);
+      if(form==="rabbit"){
+        p.oval(head,fur,[side*.063,.149,.029],[.024,.085,.025]);
+        p.oval(head,inner,[side*.063,.155,.007],[.013,.062,.007]);
+      }else if(form==="fox"||form==="cat"){
+        const ear=p.mesh(head,new T.CylinderGeometry(0,.039,.086,4),fur,[side*.073,.092,.031]);ear.rotation.z=side*-.18;
+      }else if(!["owl","penguin"].includes(form)){
+        const ear=form==="mouse"||form==="koala"?.047:.036;
+        p.oval(head,form==="panda"?dark:fur,[side*.083,.067,.039],[ear,ear,.026]);
+        if(form==="mouse")p.oval(head,inner,[side*.083,.067,.017],[.031,.031,.010]);
+      }
+    }
+    if(form==="owl"||form==="penguin")p.oval(head,p.material("#d5a744"),[0,-.030,-.068],[.014,.025,.019]);
+    else if(form==="koala")p.oval(head,dark,[0,-.027,-.058],[.022,.036,.021]);
+    else{
+      p.oval(head,cream,[0,-.052,-.059],[.057,.036,form==="fox"?.052:.026]);
+      p.oval(head,dark,[0,-.039,form==="fox"?-.108:-.081],[.016,.010,.010]);
+    }
+  }
+
   function build(id, profile = {}) {
     const p = parts();
     const random = appearance(id);
@@ -74,6 +101,9 @@
       oval: [0.079, 0.143, 0.095, 0.223, 0.212, 0.030]
     })[profile.form] || [0.094, 0.126, 0.091, 0.205, 0.255, 0.035];
     // Position der Gesichtsfront bleibt annähernd am Augenanker.
+    const animal=Object.hasOwn(F.AvatarProfile?.animals||{},profile.form);
+    if(animal)animalHead(p,head,profile.form,dark);
+    else {
     p.oval(head, skin, [0, -0.023, depth - 0.056], [faceWidth, faceHeight, depth]);
     const jaw = profile.form === "broad" || profile.form === "compact";
     if (jaw) {
@@ -97,6 +127,7 @@
         p.oval(head, hair, [side * faceWidth * 0.83, -0.040, depth - 0.021], [0.032, 0.115, 0.064]);
         p.oval(head, dark, [side * (eyes + 0.009), 0.008, -0.054], [0.013, 0.005, 0.005]);
       }
+    }
     }
     p.oval(body, shirt, [0, -0.155 - torsoHeight, 0.065], [shoulders, torsoHeight, shoulders * 0.53]);
     for (const sign of [-1, 1]) {

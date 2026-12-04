@@ -648,7 +648,8 @@
           : (this.data.hand === "left" ? "#32d8df" : "#ff9d38");
 
         this.material.color.set(color);
-        this.line.visible = true;
+        this.line.visible = !F.Teaching?.locked("laser");
+        if(!this.line.visible&&this.pointer?.object3D)this.pointer.object3D.visible=false;
 
         this.positions.set([
           this.origin.x,

@@ -6,8 +6,8 @@
 
   <title>FKC-VR – Virtuelle Festkörperchemie</title>
 
-  <link rel="stylesheet" href="./styles.css?v=5">
-  <script defer src="./js/room-entry-gate.js?v=1"></script>
+  <link rel="stylesheet" href="./styles.css?v=6">
+  <script defer src="./js/room-entry-gate.js?v=2"></script>
 
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
 
@@ -28,22 +28,22 @@
   <script defer src="./js/rooms.js?v=21"></script>
 
 
-   <script src="./js/drawing.js?v=9" defer></script>
+   <script src="./js/drawing.js?v=10" defer></script>
 
   <script defer src="./js/room-music.js?v=2"></script>
-  <script defer src="./js/vr-tools.js?v=27"></script>
+  <script defer src="./js/vr-tools.js?v=28"></script>
   <script defer src="./js/atom-labels.js?v=14"></script>
   <script defer src="./js/measurements.js?v=14"></script>
   <script defer src="./js/room-entry.js?v=2"></script>
   <script defer src="./js/atom-plane.js?v=6"></script>
   <script defer src="./js/structure-analysis.js?v=2"></script>
   <script defer src="./js/hand-menu.js?v=64"></script>
-  <script defer src="./js/avatar-profile.js?v=2"></script>
-  <script defer src="./js/avatar-model.js?v=7"></script>
+  <script defer src="./js/avatar-profile.js?v=3"></script>
+  <script defer src="./js/avatar-model.js?v=8"></script>
   <script defer src="./js/pico-controller-model.js?v=7"></script>
   <script defer src="./js/bragg-tutorial.js?v=14"></script>
   <script defer src="./js/mirror-tutorial.js?v=14"></script>
-  <script defer src="./js/tutorial.js?v=30"></script>
+  <script defer src="./js/tutorial.js?v=31"></script>
 
 
 
@@ -64,10 +64,11 @@
 
   <script defer src="./js/shared-annotations.js?v=3"></script>
   <script defer src="./js/shared-ink.js?v=1"></script>
-  <script defer src="./js/multiplayer.js?v=19"></script>
-  <script defer src="./js/spectator-tutorial.js?v=1"></script>
-  <script defer src="./js/spectator.js?v=4"></script>
-  <script defer src="./js/app.js?v=24"></script>
+  <script defer src="./js/teaching-controls.js?v=1"></script>
+  <script defer src="./js/multiplayer.js?v=21"></script>
+  <script defer src="./js/spectator-tutorial.js?v=2"></script>
+  <script defer src="./js/spectator.js?v=6"></script>
+  <script defer src="./js/app.js?v=25"></script>
 </head>
 
 <body>
@@ -86,58 +87,27 @@
       <h1>FKC-VR</h1>
       <span class="mode-label">Browser · VR</span>
     </div>
-
     <p id="current-room">Begrüßungsraum</p>
-
-    <section class="tool-section" aria-label="Headset starten">
-      <h2>Mit Brille starten</h2>
-
-      <div class="buttons">
-        <button id="start-vr" type="button" disabled>VR starten</button>
-      </div>
-
-      <p id="xr-availability" role="status">
-        VR-Unterstützung wird geprüft …
-      </p>
-    </section>
-
-    <div class="room-selection">
-      <label for="room-select">Raum auswählen</label>
-
-      <select id="room-select">
-        <option value="welcome">Begrüßungsraum</option>
-      </select>
-
-      <button id="enter-room" type="button">Betreten</button>
-    </div>
-
-    <div class="buttons">
-      <button id="home" type="button">Begrüßungsraum</button>
-
-      <button id="open-menu" type="button" class="primary-button">
-        Menü &amp; Einstellungen
-      </button>
-    </div>
-
-    <p class="short-help">
-      <strong>Ohne Brille:</strong>
-      WASD / Pfeiltasten: laufen · Q / E: drehen.<br>
-      Maus ziehen: umsehen · Modell anklicken: auswählen.
-    </p>
-
     <section id="multiplayer-panel" class="tool-section" aria-labelledby="multiplayer-title">
       <h2 id="multiplayer-title">Gemeinsam im Multiplayer</h2>
-      <p>Für eine gemeinsame Sitzung: erst hier mit dem Zugangscode beitreten, dann oben VR starten. Andere sehen Avatar, Laser und Zeichnungen im selben Raum. PC-Zuschauer mit Zugangscode können deine Perspektive, das Handmenü und das Tutorial sehen.</p>
-      <label for="multiplayer-url">HTTPS-Adresse des Multiplayer-Servers</label>
-      <input id="multiplayer-url" type="url" autocomplete="off">
-      <label for="multiplayer-code">Multiplayer-Zugangscode</label>
+      <p>Gemeinsam beitreten, dann VR starten. Die Lehrleitung kann deiner Perspektive folgen und dabei Handmenü und Tutorial sehen.</p>
+      <label for="multiplayer-code">Leitungspasswort (optional)</label>
       <input id="multiplayer-code" type="password" maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="multiplayer-code-help">
-      <p id="multiplayer-code-help">Gib den Code nur ein, wenn oben die vereinbarte Serveradresse steht.</p>
-      <p>Optionales Avatarprofil: Nutze einen Spitznamen. Andere im Raum sehen deine Angaben.</p>
+      <p id="multiplayer-code-help">Nur für die Lehrleitung. Alle anderen lassen das Feld leer.</p>
+      <button id="multiplayer-toggle" type="button" class="primary-button">Gemeinsam beitreten</button>
+      <p id="multiplayer-status" role="status">Einzelmodus</p>
+      <button id="spectator-toggle" type="button">Person verfolgen (PC)</button>
+      <p id="spectator-start-status" role="status"></p>
+      <details>
+      <summary>Avatar und Spitzname ändern</summary>
+      <p>Ein Tierprofil ist vorausgewählt. Name und Aussehen lassen sich unabhängig ändern.</p>
       <label for="multiplayer-name">Anzeigename</label>
       <input id="multiplayer-name" type="text" maxlength="24" autocomplete="off">
       <label for="multiplayer-form">Avatarform</label>
       <select id="multiplayer-form">
+        <option value="fox">Fuchs</option><option value="rabbit">Hase</option><option value="cat">Katze</option>
+        <option value="bear">Bär</option><option value="owl">Eule</option><option value="panda">Panda</option>
+        <option value="mouse">Maus</option><option value="penguin">Pinguin</option><option value="koala">Koala</option>
         <option value="classic">Standard</option><option value="slim">Schmal</option><option value="broad">Breit</option>
         <option value="round">Rund</option><option value="tall">Länglich</option>
         <option value="compact">Kompakt</option><option value="oval">Oval</option>
@@ -147,6 +117,7 @@
         <option value="#31749b">Blau</option><option value="#ac406c">Pink</option>
         <option value="#397d51">Grün</option><option value="#bd6030">Orange</option><option value="#7063a8">Violett</option>
         <option value="#246f71">Türkis</option><option value="#925333">Braun</option>
+        <option value="#566478">Schiefer</option><option value="#966328">Ocker</option><option value="#4b7590">Stahlblau</option>
       </select>
       <label for="multiplayer-style">Stil</label>
       <select id="multiplayer-style">
@@ -163,12 +134,33 @@
           <button id="multiplayer-preview-turn" type="button">Vorschau drehen</button>
         </div>
       </figure>
-      <p id="multiplayer-availability" role="status">Avatar wählen und mit dem Zugangscode beitreten.</p>
-      <button id="multiplayer-toggle" type="button" class="primary-button">Gemeinsam beitreten</button>
-      <p id="multiplayer-status" role="status">Einzelmodus</p>
-      <button id="spectator-toggle" type="button">Person verfolgen (PC)</button>
-      <p id="spectator-start-status" role="status"></p>
+      <p id="multiplayer-availability" role="status">Ein Zufallsprofil ist vorausgewählt.</p>
+      </details>
+      <details>
+        <summary>Serveradresse</summary>
+        <p>Verwende nur den vereinbarten Server. Beim Beitritt werden Passwörter an diese Adresse gesendet.</p>
+        <label for="multiplayer-url">HTTPS-Adresse des Multiplayer-Servers</label>
+        <input id="multiplayer-url" type="url" autocomplete="off">
+      </details>
     </section>
+
+    <section class="tool-section" aria-label="Headset starten">
+      <h2>Mit Brille starten</h2>
+      <div class="buttons"><button id="start-vr" type="button" disabled>VR starten</button></div>
+      <p id="xr-availability" role="status">VR-Unterstützung wird geprüft …</p>
+    </section>
+
+    <div class="room-selection">
+      <label for="room-select">Raum auswählen</label>
+      <select id="room-select"><option value="welcome">Begrüßungsraum</option></select>
+      <button id="enter-room" type="button">Betreten</button>
+    </div>
+    <div class="buttons">
+      <button id="home" type="button">Begrüßungsraum</button>
+      <button id="open-menu" type="button" class="primary-button">Menü &amp; Einstellungen</button>
+    </div>
+    <p class="short-help"><strong>Ohne Brille:</strong> WASD / Pfeiltasten: laufen · Q / E: drehen.<br>
+      Maus ziehen: umsehen · Modell anklicken: auswählen.</p>
 
     <section id="desktop-model-tools" class="tool-section">
       <h2>Modell bearbeiten</h2>
@@ -359,12 +351,20 @@
     <label for="spectator-person">Person verfolgen</label>
     <select id="spectator-person"><option value="">Person auswählen …</option></select>
     <button id="spectator-fullscreen" type="button">Vollbild</button>
-    <button id="spectator-view" type="button" title="Zum nächsten Kameraabstand wechseln">Kameraabstand: 1,50 m</button>
+    <button id="spectator-view" type="button" title="Zum nächsten Kameraabstand wechseln">Kameraabstand: 0,57 m</button>
     <button id="spectator-exit" type="button">Beenden</button>
     <span id="spectator-status" role="status"></span>
     <small id="spectator-help" hidden>Nachgebildete Sicht · kein Videostream</small>
+    <span id="spectator-teaching" hidden>
+      <strong>Lehrleitung</strong>
+      <button data-lead="laser" type="button">Sichtbare Laser</button>
+      <button data-lead="paint" type="button">Malen</button>
+      <button data-lead="hideStudents" type="button">Studierende untereinander verbergen</button>
+      <button data-lead="gather" type="button">Gruppe in den angezeigten Raum holen</button>
+    </span>
   </aside>
 
+  <img id="spectator-hand-menu" alt="Handmenü der verfolgten Person" hidden>
   <a-scene
 
     id="scene"

@@ -2,7 +2,7 @@
 
 (function (F) {
   const T = AFRAME.THREE;
-  const distances = [0.57, 1, 1.5, 2.2];
+  const distances = [0, 0.20, 0.38, 0.57, 1, 1.5, 2.2];
   AFRAME.registerComponent("fkc-spectator", {
     dependencies:["fkc-multiplayer"],
     init() {
@@ -14,7 +14,7 @@
       this.exit = get("spectator-exit"); this.help = get("spectator-help");
       this.view = get("spectator-view");
       this.target = new T.Vector3(); this.rotation = new T.Quaternion();
-      this.offset = new T.Vector3(); this.distanceIndex = 2;
+      this.offset = new T.Vector3(); this.distanceIndex = 3;
       this.updateDistanceLabel();
       this.onView = () => {
         this.distanceIndex=(this.distanceIndex+1)%distances.length;
@@ -48,20 +48,23 @@
       const c=this.client;
       if (this.token || this.auth || this.el.is("vr-mode")) return;
       if (c.endpoint || c.accessRequest) {this.startStatus.textContent="Bitte zuerst den eigenen Multiplayer-Beitritt ausschalten.";return;}
-      const code=c.codeInput.value.trim();
-      if(!code){this.startStatus.textContent="Bitte den Multiplayer-Zugangscode eingeben.";return;}
+      const credentials=c.entryCredentials();
+      if(!credentials){this.startStatus.textContent="Bitte die Seite neu laden und den Raum freischalten.";return;}
       let endpoint;
       try {endpoint=c.serverURL("/spectate");} catch {this.startStatus.textContent="Bitte eine gültige Serveradresse eingeben.";return;}
       const auth=this.auth=new AbortController(), timer=setTimeout(()=>auth.abort(),70000);
       this.toggle.disabled=c.button.disabled=true;
       this.startStatus.textContent="Zugang für die Zuschaueransicht wird geprüft …";
       try {
-        const response=await this.post(new URL("/access",endpoint),{code},auth.signal);
+        const response=await this.post(new URL("/access",endpoint),credentials,auth.signal);
         if(this.auth!==auth)return;
-        if(!response.ok){this.startStatus.textContent=response.status===401?"Zugangscode falsch.":"Zugang nicht verfügbar. Bitte später erneut versuchen.";return;}
-        const {accessToken}=await response.json();
+        if(!response.ok){this.startStatus.textContent=response.status===401?
+          (credentials.leaderCode?"Leitungspasswort oder Raumpasswort falsch.":"Raumpasswort stimmt nicht mit der Serverkonfiguration überein."):
+          "Zugang nicht verfügbar. Bitte später erneut versuchen.";return;}
+        const {accessToken,leader}=await response.json();
         if(this.auth!==auth||typeof accessToken!=="string")return;
         this.endpoint=endpoint; this.token=accessToken; c.codeInput.value="";
+        this.leader=leader===true;F.Teaching?.renderDesktop(this);
         this.originalCamera=document.getElementById("camera");
         this.camera=F.create("a-entity",{camera:{active:true,near:0.03,far:120,fov:72}},this.el);
         const original=this.originalCamera?.object3D;
@@ -75,7 +78,7 @@
       finally {clearTimeout(timer);if(this.auth===auth){this.auth=null;this.toggle.disabled=c.button.disabled=false;}}
     },
     roster(players) {
-      const items=players.map((p,i)=>[p.id,`${p.name || `Headset ${i+1}`} · ${p.tutorial?"Tutorial":F.app.getConfig(p.room)?.title || p.room}`]);
+      const items=players.map((p,i)=>[p.id,`${p.name || `Headset ${i+1}`}${p.leader?" · Lehrleitung":""} · ${p.tutorial?"Tutorial":F.app.getConfig(p.room)?.title || p.room}`]);
       const key=JSON.stringify(items);
       if(key!==this.rosterKey){
         this.rosterKey=key;
@@ -97,6 +100,7 @@
         const result=await response.json();
         if(this.request!==request)return;
         this.roster(result.roster);
+        this.policy=result.policy;F.Teaching?.renderDesktop(this);
         const peer=result.peers.find(p=>p.id===this.follow);
         if(!peer){
           this.presentation?.clear();
@@ -134,7 +138,8 @@
       const camera=this.camera.object3D, f=this.snap?1:1-Math.exp(-Math.min(delta||0,80)/65);
       this.rotation.fromArray(this.pose,3);
       this.target.fromArray(this.pose);
-      this.target.add(this.offset.set(0,.11,distances[this.distanceIndex]).applyQuaternion(this.rotation));
+      const distance=distances[this.distanceIndex];
+      this.target.add(this.offset.set(0,distance>0?.11:0,distance).applyQuaternion(this.rotation));
       camera.position.lerp(this.target,f);
       camera.quaternion.slerp(this.rotation,f);
       this.snap=false;
@@ -148,6 +153,7 @@
           headers:{"Content-Type":"application/json"},body:JSON.stringify({accessToken:this.token,leave:true,endSession:true})}).catch(()=>{});
       }
       this.token=this.follow=this.pose=null;this.rosterKey=null;
+      this.leader=false;this.policy=null;F.Teaching?.renderDesktop(this);
       this.presentation?.dispose();this.presentation=null;this.inTutorial=false;
       c.clearModels();c.showPeers([]);c.spectating=false;c.room=null;
       this.originalCamera?.setAttribute("camera","active",true);

@@ -60,6 +60,10 @@
       this.urlInput.addEventListener("input", this.serverChanged);
       this.codeInput.addEventListener("keydown", this.codeKey);
       Object.values(this.inputs).forEach(input => input.addEventListener("input", this.changed));
+      if(!this.inputs.name.value&&F.AvatarProfile.randomAnimal){
+        const profile=F.AvatarProfile.randomAnimal();
+        for(const key of ["name",...fields])this.inputs[key].value=profile[key];
+      }
       this.refresh();
       this.button.addEventListener("click", this.toggle);
       this.el.addEventListener("exit-vr", this.exit);
@@ -72,10 +76,16 @@
       return new URL(path, url).href;
     },
 
+    entryCredentials() {
+      const leaderCode=this.codeInput.value.trim();
+      const code=window.FKCRoomAccess?.code();
+      return code ? (leaderCode ? {code,leaderCode} : {code}) : null;
+    },
+
     async join() {
       if (this.accessRequest || this.endpoint || this.el.is("vr-mode")) return;
-      const code = this.codeInput.value.trim();
-      if (!code) { this.status.textContent = "Bitte den Zugangscode eingeben."; return; }
+      const credentials=this.entryCredentials();
+      if (!credentials) { this.status.textContent = "Bitte die Seite neu laden und den Raum freischalten."; return; }
       let endpoint;
       try { endpoint = this.serverURL("/presence"); }
       catch { this.status.textContent = "Bitte eine gültige HTTPS-Serveradresse eingeben."; return; }
@@ -93,18 +103,19 @@
       try {
         const post = (path, data) => fetch(new URL(path, endpoint).href, {method: "POST", signal: request.signal,
           redirect: "error", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
-        const response = await post("/access", {code});
+        const response = await post("/access", credentials);
         if (this.accessRequest !== request) return;
         if (response.status === 401 || response.status === 429) {
-          feedback = response.status === 401 ? "Zugangscode falsch." :
+          feedback = response.status === 401 ? (credentials.leaderCode?"Leitungspasswort oder Raumpasswort falsch.":"Raumpasswort stimmt nicht mit der Serverkonfiguration überein.") :
             "Zu viele Codeversuche. Bitte eine Minute warten.";
           return;
         }
         if (!response.ok) throw new Error();
-        const {accessToken} = await response.json();
+        const {accessToken,leader} = await response.json();
         if (this.accessRequest !== request) return;
         if (typeof accessToken !== "string" || !accessToken) throw new Error();
         this.accessToken = accessToken;
+        this.leader=leader===true;
         this.accessEndpoint = endpoint;
         this.codeInput.value = "";
         this.status.textContent = "Zugang bestätigt. Avatar-Auswahl wird geprüft …";
@@ -123,14 +134,21 @@
         }
         for (const key of fields) {
           const input = this.inputs[key];
-          if (!available[key].includes(input.value)) { input.value = available[key][0]; adjusted = true; }
+          if (!available[key].includes(input.value)) {
+            const animals=F.AvatarProfile.animals;
+            const previous=key==="form"?animals?.[input.value]:null;
+            input.value = previous ? (available[key].find(value=>animals[value]) || available[key][0]) : available[key][0];
+            if(previous && animals[input.value] && this.inputs.name.value.startsWith(previous+" · "))
+              this.inputs.name.value=animals[input.value]+this.inputs.name.value.slice(previous.length);
+            adjusted = true;
+          }
         }
         this.profile = this.readProfile();
         Object.values(this.inputs).forEach(input => { input.disabled = true; });
         this.endpoint = endpoint;
         this.button.textContent = "Multiplayer ausschalten";
         this.availability.textContent = adjusted ? "Belegte Avatar-Merkmale wurden durch freie ersetzt." : "Dein Avatar ist für den VR-Beitritt ausgewählt.";
-        this.status.textContent = "✓ Zugang bestätigt. Multiplayer aktiviert – jetzt VR starten.";
+        this.status.textContent = this.leader ? "✓ Lehrleitung bestätigt – jetzt VR starten." : "✓ Zugang bestätigt. Multiplayer aktiviert – jetzt VR starten.";
         this.drawPreview();
       } catch {
         feedback = "Multiplayer nicht erreichbar. Serveradresse und aktuellen Render-Deploy prüfen; dann erneut versuchen.";
@@ -154,6 +172,11 @@
 
     randomizeAvatar() {
       if (this.dice.disabled || this.endpoint) return;
+      if(F.AvatarProfile.randomAnimal){
+        const profile=F.AvatarProfile.randomAnimal(this.inputs.form.value);
+        for(const key of ["name",...fields])this.inputs[key].value=profile[key];
+        this.drawPreview();return;
+      }
       const options = fields.map(key => Array.from(this.inputs[key].options).filter(option => !option.disabled).map(option => option.value));
       if (options.some(values => !values.length)) return;
       const current = fields.map(key => this.inputs[key].value);
@@ -214,6 +237,7 @@
           body: JSON.stringify({accessToken: this.accessToken, token: this.token, leave: true, endSession}), keepalive: true}).catch(() => {});
       }
       this.token = null;
+      this.policy=null;
       this.room = null;
       this.showPeers([]);
     },
@@ -360,13 +384,14 @@
       this.accessRequest?.abort(); this.accessRequest = null;
       this.clearPresence(true);
       this.accessToken = this.accessEndpoint = null;
+      this.leader=false;
       this.codeInput.value = "";
       this.codeInput.disabled = this.button.disabled = false;
       Object.values(this.inputs).forEach(input => { input.disabled = false; });
       this.endpoint = null;
       this.button.textContent = "Gemeinsam beitreten";
       this.status.textContent = "Einzelmodus";
-      this.availability.textContent = "Avatar wählen und mit dem Zugangscode beitreten.";
+      this.availability.textContent = "Avatar bei Bedarf ändern und gemeinsam beitreten.";
       this.refresh();
     },
 
@@ -381,6 +406,7 @@
       for (const peer of peers) {
         visible.add(peer.id);
         const profile = F.AvatarProfile.normalize(peer.profile);
+        if(peer.leader)profile.name=`${profile.name||"Lehrleitung"}${profile.name?" · Lehrleitung":""}`;
         const profileKey = JSON.stringify(profile);
         if (this.avatars.get(peer.id)?.profileKey !== profileKey) {
           this.avatars.get(peer.id)?.dispose();
@@ -454,7 +480,7 @@
       if(!cache||(revision===null?time>=cache.next:revision!==cache.revision)){
         const thumb=this.panelThumb ||= document.createElement("canvas");
         let image;
-        for(const width of [420,328,260,196]){
+        for(const width of [420,328,260,196,150,112]){
           thumb.width=width;thumb.height=Math.round(width*canvas.height/canvas.width);
           const ctx=thumb.getContext("2d");ctx.drawImage(canvas,0,0,thumb.width,thumb.height);
           ctx.lineWidth=2;ctx.lineCap="round";
@@ -465,8 +491,8 @@
             stroke.points.forEach(([x,y],i)=>{if(i)ctx.lineTo(x*thumb.width,(1-y)*thumb.height);else ctx.moveTo(x*thumb.width,(1-y)*thumb.height);});
             ctx.stroke();
           }
-          image=thumb.toDataURL("image/jpeg",.52);
-          if(image.length<=7600)break;
+          image=thumb.toDataURL("image/jpeg",width<=150?.40:.52);
+          if(image.length<=7600&&image.startsWith("data:image/jpeg;base64,"))break;
         }
         cache={image:image.length<=7600?image:null,next:time+400,revision};this.panelSnapshots.set(canvas,cache);
       }
@@ -503,6 +529,13 @@
         const result = await response.json();
         if (this.request !== request) return;
         this.token = result.token;
+        if(typeof result.leader==="boolean")this.leader=result.leader;
+        this.policy=result.policy||null;
+        if(F.Teaching?.locked("paint")&&F.Draw?.mode==="paint"&&!F.Tutorial?.active)F.Draw.setMode("laser");
+        if(result.summon&&!this.leader&&!F.Tutorial?.active&&this.lastSummon!==result.summon.id){
+          F.Menu.close();F.app.changeRoom(result.summon.room);
+          if(F.app.currentId===result.summon.room){this.lastSummon=result.summon.id;return;}
+        }
         if (data.variantCommand && this.variantRequests.get(data.variantCommand.model) === data.variantCommand) {
           this.variantRequests.delete(data.variantCommand.model);
           const actual = result.models?.find(model => model.model === data.variantCommand.model)?.variant;
@@ -570,7 +603,6 @@
       data.handMenu=F.HandMenu?.opened?this.viewerPanel(handMenu?.root?.object3D,handMenu?.canvas,time):null;
       data.viewerRay=viewerRay();
       if(tutorial){data.annotations=[];data.ink=[];data.modelCommand=null;data.variantCommand=null;}
-      else if(JSON.stringify(data).length>26500)data.handMenu=null; // Preserve the existing presence/ink size budget.
       for (const hand of ["left", "right"]) {
         const space = F.getSource(this.el, hand)?.gripSpace;
         const pose = space && frame.getPose(space, reference);

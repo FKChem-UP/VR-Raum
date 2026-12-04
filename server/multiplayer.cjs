@@ -12,11 +12,16 @@ const digest = value => createHash("sha256").update(value).digest();
 const accessLifetime = 2 * 60 * 60 * 1000;
 const attemptWindow = 60_000;
 
-function createServer(origin, accessCode) {
+function createServer(origin, accessCode, leaderCode) {
   if (typeof accessCode !== "string" || !accessCode.trim() || accessCode.length > 128) {
     throw new Error("FKC_ACCESS_CODE muss einen nichtleeren Multiplayer-Zugangscode (max. 128 Zeichen) enthalten.");
   }
   const expectedCode = digest(accessCode.trim());
+  if(leaderCode!==undefined && (typeof leaderCode!=="string"||!leaderCode.trim()||leaderCode.length>128||leaderCode.trim()===accessCode.trim()))
+    throw new Error("FKC_LEADER_CODE muss ein eigener, nichtleerer Code (max. 128 Zeichen) sein.");
+  const leaderDigest=leaderCode===undefined?null:digest(leaderCode.trim());
+  const policy={laser:false,paint:false,hideStudents:false};
+  let gather=null;
   const sessions = new Map();
   let failedAttempts = 0, resetAttemptsAt = 0;
   const peers = new Map();
@@ -30,8 +35,8 @@ function createServer(origin, accessCode) {
   const ray = value => Array.isArray(value) && value.length === 6 &&
     value.every(n => Number.isFinite(n) && Math.abs(n) <= 100) &&
     Math.hypot(value[3] - value[0], value[4] - value[1], value[5] - value[2]) <= 25.01;
-  const publicPeer = ({id, head, left, right, hands, profile, pointing, annotations, ink}) =>
-    ({id, head, left, right, hands, profile, pointing, annotations, ink});
+  const publicPeer = ({id, head, left, right, hands, profile, pointing, annotations, ink, leader}) =>
+    ({id, head, left, right, hands, profile, leader, pointing:policy.laser&&!leader?null:pointing, annotations, ink});
   const phases = ["question","training","structure-practice","bragg","mirror"];
   const panel = value => value && pose(value.pose) && typeof value.image === "string" && value.image.length <= 7600 &&
     /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value.image) ? {pose:value.pose,image:value.image,
@@ -48,7 +53,7 @@ function createServer(origin, accessCode) {
 
   return http.createServer({requestTimeout: 5000, headersTimeout: 5000, maxHeaderSize: 8192}, async (req, res) => {
     if (req.url === "/health" && req.method === "GET") return reply(res, 200, {ok: true});
-    if (!["/access", "/presence", "/availability", "/spectate"].includes(req.url) || req.headers.origin !== origin) return reply(res, 403, {error: "Nicht zugelassen"});
+    if (!["/access", "/presence", "/availability", "/spectate", "/lead"].includes(req.url) || req.headers.origin !== origin) return reply(res, 403, {error: "Nicht zugelassen"});
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     if (req.method === "OPTIONS") {
@@ -60,13 +65,14 @@ function createServer(origin, accessCode) {
     try {
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > (req.url === "/presence" ? 32768 : 12288)) { req.destroy(); return; }
+        if (size > (req.url === "/presence" ? 49152 : 12288)) { req.destroy(); return; }
         body += chunk;
       }
       const data = JSON.parse(body);
       if (!data || typeof data !== "object") return reply(res, 400, {error: "Ungültige Nachricht"});
       const now = Date.now();
-      for (const [key, expires] of sessions) if (expires <= now) sessions.delete(key);
+      for (const [key, session] of sessions) if (session.expires <= now) sessions.delete(key);
+      if(![...sessions.values()].some(s=>s.leader)){Object.assign(policy,{laser:false,paint:false,hideStudents:false});gather=null;}
       for (const [key, peer] of peers) {
         if (now - peer.time > 5000 || !sessions.has(peer.accessToken)) peers.delete(key);
       }
@@ -74,26 +80,44 @@ function createServer(origin, accessCode) {
         // Gemeinsames Fehlversuchslimit; keine Abhängigkeit von Proxy-IP-Headern.
         if (now >= resetAttemptsAt) { failedAttempts = 0; resetAttemptsAt = now + attemptWindow; }
         if (failedAttempts >= 20) return reply(res, 429, {error: "Zu viele Codeversuche"});
-        if (typeof data.code !== "string" || data.code.length > 128 ||
-            !timingSafeEqual(digest(data.code.trim()), expectedCode)) {
+        const entered=typeof data.code==="string"&&data.code.length<=128?digest(data.code.trim()):null;
+        const requestedLead=typeof data.leaderCode==="string"&&data.leaderCode.length>0;
+        const leadCandidate=requestedLead&&data.leaderCode.length<=128?digest(data.leaderCode.trim()):null;
+        const leader=!!(leadCandidate&&leaderDigest&&timingSafeEqual(leadCandidate,leaderDigest));
+        // Legacy clients can still use the separate code directly.
+        const legacyLead=!requestedLead&&!!(entered&&leaderDigest&&timingSafeEqual(entered,leaderDigest));
+        if (!entered || !legacyLead&&!timingSafeEqual(entered,expectedCode) || requestedLead&&!leader) {
           failedAttempts++;
           return reply(res, 401, {error: "Ungültiger Zugangscode"});
         }
         if (sessions.size >= 128) return reply(res, 503, {error: "Pilot voll"});
         const accessToken = randomUUID();
-        sessions.set(accessToken, now + accessLifetime);
-        return reply(res, 200, {accessToken});
+        sessions.set(accessToken, {expires:now+accessLifetime,leader:leader||legacyLead});
+        return reply(res, 200, {accessToken,leader:leader||legacyLead});
       }
-      if (!sessions.has(data.accessToken)) return reply(res, 401, {error: "Multiplayer-Zugang fehlt oder ist abgelaufen"});
+      const session=sessions.get(data.accessToken);
+      if (!session) return reply(res, 401, {error: "Multiplayer-Zugang fehlt oder ist abgelaufen"});
+      const leader=session.leader;
+      const canSee=peer=>leader||peer.leader||!policy.hideStudents;
+      if(req.url==="/lead"){
+        if(!leader)return reply(res,403,{error:"Nur Lehrleitung"});
+        if(data.action==="gather"&&validRoom(data.room)){
+          gather={id:randomUUID(),room:data.room,until:now+15000,targets:new Set([...peers.values()]
+            .filter(p=>!p.leader&&!p.tutorial&&p.room!==data.room).map(p=>p.id))};
+        }else if(Object.hasOwn(policy,data.action)&&typeof data.enabled==="boolean")policy[data.action]=data.enabled;
+        else return reply(res,400,{error:"Ungültige Leitungsaktion"});
+        return reply(res,200,{policy});
+      }
       if (req.url === "/spectate") {
         // Read-only: no peer/slot is created, and presence commands are ignored.
         const players = [...peers.values()];
-        const roster = players.map(({id,room,profile,tutorial}) => ({id,room,name:profile.name,tutorial:Boolean(tutorial)}));
-        const room = players.find(peer => peer.id === data.follow)?.room ?? null;
-        const nearby = room ? players.filter(peer => peer.room === room && (!peer.tutorial || peer.id===data.follow)).map(peer =>
+        const targets=players.filter(p=>leader||p.leader);
+        const roster = targets.map(({id,room,profile,tutorial,leader}) => ({id,room,name:profile.name,tutorial:Boolean(tutorial),leader}));
+        const room = targets.find(peer => peer.id === data.follow)?.room ?? null;
+        const nearby = room ? players.filter(peer => canSee(peer)&&peer.room === room && (!peer.tutorial || peer.id===data.follow)).map(peer =>
           peer.id===data.follow ? {...publicPeer(peer), handMenu:peer.handMenu, tutorial:peer.tutorial,
-            pointing:peer.viewerRay || peer.pointing} : publicPeer(peer)) : [];
-        return reply(res, 200, {roster, room, peers:nearby, models:updateModels(room,null,null,peers)});
+            pointing:policy.laser&&!peer.leader?null:peer.viewerRay || peer.pointing} : publicPeer(peer)) : [];
+        return reply(res, 200, {roster, room, peers:nearby, models:updateModels(room,null,null,peers),policy});
       }
       const free = (room, exclude) => available([...peers].filter(([key, peer]) =>
         key !== exclude && peer.room === room).map(([, peer]) => peer.profile));
@@ -135,14 +159,17 @@ function createServer(origin, accessCode) {
       }
       const self = prior?.id || randomUUID();
       const lesson=tutorial(data.tutorial);
-      peers.set(token, {id: self, room: data.room, time: now, accessToken: data.accessToken,
+      peers.set(token, {id: self, room: data.room, time: now, accessToken: data.accessToken,leader,
         head: data.head, left: data.left, right: data.right, hands: data.hands === true, profile, pointing: lesson?null:data.pointing ?? null,
         handMenu:panel(data.handMenu), tutorial:lesson, viewerRay:ray(data.viewerRay)?data.viewerRay:null,
-        annotations: lesson?[]:annotations(data.annotations, data.room), ink: lesson?[]:ink(data.ink,data.room)});
-      const nearby = [...peers].filter(([key, peer]) => !lesson && !peer.tutorial && key !== token && peer.room === data.room)
+        annotations: lesson?[]:annotations(data.annotations, data.room),
+        ink: lesson?[]:policy.paint&&!leader?(prior?.room===data.room?prior.ink:[]):ink(data.ink,data.room)});
+      const nearby = [...peers].filter(([key, peer]) => canSee(peer)&&!lesson && !peer.tutorial && key !== token && peer.room === data.room)
         .map(([, peer]) => publicPeer(peer));
       const models = updateModels(data.room, self, lesson?null:data.modelCommand, peers, lesson?null:data.variantCommand);
-      reply(res, 200, {token, self, profile, peers: nearby, models});
+      if(gather && (lesson||data.room===gather.room))gather.targets.delete(self);
+      const summon=gather&&gather.until>now&&gather.targets.has(self)?{id:gather.id,room:gather.room}:null;
+      reply(res, 200, {token, self, profile, peers: nearby, models,leader,policy,summon});
     } catch {
       if (!res.destroyed) reply(res, 400, {error: "Ungültige Nachricht"});
     }
@@ -152,7 +179,7 @@ function createServer(origin, accessCode) {
 if (require.main === module) {
   const origin = process.env.FKC_ORIGIN;
   if (!origin || !/^https?:\/\/[^/]+$/.test(origin)) throw new Error("FKC_ORIGIN muss die Origin der VR-Seite sein.");
-  createServer(origin, process.env.FKC_ACCESS_CODE).listen(Number(process.env.PORT || 8787), process.env.FKC_HOST || "127.0.0.1", () => {
+  createServer(origin, process.env.FKC_ACCESS_CODE, process.env.FKC_LEADER_CODE).listen(Number(process.env.PORT || 8787), process.env.FKC_HOST || "127.0.0.1", () => {
     console.log("FKC-Multiplayer-Pilot gestartet (HTTP, für Pico hinter HTTPS betreiben).");
   });
 }

@@ -26,10 +26,19 @@
         mesh.visible=loaded;
       },dispose(){source=null;mesh.removeFromParent();geometry.dispose();material.dispose();texture.dispose();}};
     }
-    const board=makePanel(1.4,.875,10000), hand=makePanel(.245,.288,10010), drawing=makePanel(1.8,1.125,10001);
+    const board=makePanel(1.4,.875,10000), drawing=makePanel(1.8,1.125,10001);
+    const hand=document.getElementById("spectator-hand-menu");
+    let handImage=null;
+    function setHand(value){
+      if(!hand)return;
+      const next=value?.image||null;
+      if(next===handImage)return;
+      handImage=next;hand.hidden=!next;
+      if(next)hand.src=next;else hand.removeAttribute("src");
+    }
     const modelPose=(object,state)=>{if(!state.model)return;object.position.fromArray(state.model);object.quaternion.fromArray(state.model,3);object.scale.setScalar(state.scale);};
     function clearPhase(){
-      bragg?.dispose();bragg=null;mirror?.dispose();mirror=null;model?.remove();model=null;variant=null;hiddenH=false;
+      bragg?.dispose();bragg=null;mirror?.dispose();mirror=null;model?.parentEl?.remove();model=null;variant=null;hiddenH=false;
     }
     function restore(){
       clearPhase();phase=null;stage.object3D.visible=false;board.set(null);drawing.set(null);
@@ -38,7 +47,7 @@
     stage.object3D.visible=false;
     return {update(peer){
       const state=peer?.tutorial;
-      hand.set(peer?.handMenu);
+      setHand(peer?.handMenu);
       if(!state){if(phase)restore();return;}
       if(!saved){const room=document.getElementById("room-root");saved={room,visible:room?.object3D.visible,background:scene.object3D.background};}
       if(saved.room)saved.room.object3D.visible=false;
@@ -54,20 +63,24 @@
         const body=mirror.root.querySelector(".manip-body")?.object3D;
         if(body){mirror.root.object3D.position.set(0,0,0);modelPose(body,state);}
       }else if(phase==="training"||phase==="structure-practice"){
-        if(!model){model=F.create("a-entity",{},stage);}
+        if(!model){
+          const root=F.create("a-entity",{class:"interactable"},stage);
+          model=F.create("a-entity",{class:"manip-body"},root);
+          F.create("a-box",{class:"hitbox",visible:false},model);
+        }
         modelPose(model.object3D,state);model.object3D.visible=!!state.model;
         if(variant!==state.variant||hiddenH!==state.hideH){
           variant=state.variant;hiddenH=state.hideH;
-          while(model.firstChild)model.firstChild.remove();
-          const visual=F.create("a-entity",{"fkc-normalize":{targetSize:.7,padding:.06}},model);
+          model.querySelector(".fkc-spectator-visual")?.remove();
+          const visual=F.create("a-entity",{class:"fkc-spectator-visual","fkc-normalize":{targetSize:.7,padding:.06}},model);
           visual.addEventListener("model-loaded",()=>{
             if(hiddenH)visual.object3D.traverse(mesh=>{if(mesh.userData?.fkcAtom?.element==="H")mesh.visible=false;});
           },{once:true});
           F.loadModelVisual(visual,"assets/structures/Co-Produkt1.cif",variant==="tutorial-coordination"?"coordination":"molecule");
         }
       }
-    }, clear(){restore();hand.set(null);}, dispose(){
-      this.clear();board.dispose();hand.dispose();drawing.dispose();floor.geometry.dispose();floor.material.dispose();
+    }, clear(){restore();setHand(null);}, dispose(){
+      this.clear();board.dispose();drawing.dispose();floor.geometry.dispose();floor.material.dispose();
       stage.remove();overlay.removeFromParent();
     }};
   }

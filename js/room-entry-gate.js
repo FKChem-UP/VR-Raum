@@ -3,7 +3,10 @@
 (function () {
   // Public client-side convenience gate, not an authorization boundary.
   const digest = "5d83e679e73eb093fcd3e41f00eb0435182485b13ab6c4ad3f258d468c6253cb";
-  const key = "fkc-entry-v1";
+  let pageCode = null;
+  // Keep the shared room credential in memory only. The optional lead code
+  // is never handled by this public, client-side gate.
+  window.FKCRoomAccess = Object.freeze({code:()=>pageCode});
   const gate = document.getElementById("room-access");
   const form = document.getElementById("room-access-form");
   const input = document.getElementById("room-access-password");
@@ -15,10 +18,6 @@
     document.getElementById("room-select")?.focus();
     document.dispatchEvent(new Event("fkc-entry-unlocked"));
   }
-  try {
-    if (sessionStorage.getItem(key) === "1") { unlock(); return; }
-  } catch { /* Private browsing can block storage. */ }
-
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (gate.hidden) return;
@@ -36,7 +35,7 @@
       status.textContent = "Passwort nicht richtig. Bitte erneut versuchen.";
       input.focus(); return;
     }
-    try { sessionStorage.setItem(key,"1"); } catch { /* Only unlock this page. */ }
+    pageCode = value;
     unlock();
   });
   input.focus();

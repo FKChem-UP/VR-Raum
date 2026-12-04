@@ -14,6 +14,7 @@ async function testClientOptIn() {
   const el = {is: () => inVR, addEventListener() {}};
   const ui = new Map();
   const requests = [];
+  let gateCode=null;
   const F = {app: {currentId: "welcome"}, AvatarProfile};
   ui.set("multiplayer-name", {value: "  Laborfuchs  ", addEventListener() {}});
   for (const [key, values] of Object.entries(AvatarProfile.choices)) {
@@ -21,12 +22,12 @@ async function testClientOptIn() {
   }
   let component;
   vm.runInNewContext(readFileSync(join(__dirname, "../js/multiplayer.js"), "utf8"), {
-    window: {FKCVR: F, location: {search: "?multiplayer=https%3A%2F%2Fexample.test"}},
+    window: {FKCVR: F, FKCRoomAccess:{code:()=>gateCode}, location: {search: "?multiplayer=https%3A%2F%2Fexample.test"}},
     URL, URLSearchParams, AbortController, setTimeout, clearTimeout, setInterval: () => 1,
     async fetch(url, options) {
       const body = JSON.parse(options.body);
       requests.push({url: String(url), body});
-      if (String(url).endsWith("/access")) return body.code === "test-code"
+      if (String(url).endsWith("/access")) return body.code === "test-code"&&!body.leaderCode
         ? {ok: true, json: async () => ({accessToken: "test-session"})} : {ok: false, status: 401};
       if (String(url).endsWith("/presence")) return {ok: true,
         json: async () => ({token: "peer-token", self: "self", models: [], peers: []})};
@@ -45,7 +46,8 @@ async function testClientOptIn() {
   assert.equal(requests.length, 0, "Kein Zugriff vor Codeprüfung");
   client.codeInput.value = "";
   await client.toggle();
-  assert.match(client.status.textContent, /eingeben/);
+  assert.match(client.status.textContent, /freischalten/);
+  gateCode="test-code";
   client.codeInput.value = "falsch";
   await client.toggle();
   assert.equal(client.accessToken, undefined);
@@ -58,11 +60,12 @@ async function testClientOptIn() {
     client.roll();
     const after = client.readProfile();
     assert.notDeepEqual(after, before, "Erneutes Würfeln zeigt eine andere Kombination");
-    assert.equal(after.name, before.name);
+    assert.ok(after.name.startsWith(AvatarProfile.animals[after.form]+" · "));
   }
   assert.equal(previews, 20);
   client.inputs.form.value = "classic";
-  client.codeInput.value = "test-code";
+  client.inputs.name.value="  Laborfuchs  ";
+  client.codeInput.value = "";
   const pending = client.toggle();
   assert.equal(client.button.disabled, true);
   await client.toggle(); // Doppelklick startet keine zweite Prüfung.
@@ -71,6 +74,8 @@ async function testClientOptIn() {
   assert.equal(client.codeInput.value, "");
   assert.deepEqual(requests.at(-1).body, {room: "welcome", accessToken: "test-session"});
   assert.equal(requests.filter(r => r.url.endsWith("/access")).length, 2);
+  assert.deepEqual(requests.filter(r=>r.url.endsWith("/access")).map(r=>r.body),
+    [{code:"test-code",leaderCode:"falsch"},{code:"test-code"}]);
   assert.ok(!requests.some(r => r.url.endsWith("/presence")), "Keine Präsenzübertragung vor VR");
   assert.equal(client.inputs.form.value, "slim");
   assert.match(client.availability.textContent, /ersetzt/);
@@ -114,7 +119,7 @@ async function test() {
   const origin = "https://example.test";
   const code = "test-code";
   assert.throws(() => createServer(origin), /FKC_ACCESS_CODE/);
-  const server = createServer(origin, code).listen(0, "127.0.0.1");
+  const server = createServer(origin, code, "test-leader-code").listen(0, "127.0.0.1");
   try {
     await once(server, "listening");
     const url = `http://127.0.0.1:${server.address().port}/presence`;
@@ -177,7 +182,15 @@ async function test() {
     assert.equal(b.peers[0].pointing, null);
     const otherRoom = await ok({...state, room: "team-a", profile});
     assert.deepEqual(otherRoom.peers, []);
-    const viewer = await getAccess();
+    assert.equal((await post({code:"falsch",leaderCode:"test-leader-code"},origin,"access")).status,401);
+    assert.equal((await post({code,leaderCode:"falsch"},origin,"access")).status,401);
+    const viewerLogin = await (await post({code,leaderCode:"test-leader-code"},origin,"access")).json();
+    assert.equal(viewerLogin.leader,true);
+    const viewer = viewerLogin.accessToken;
+    const studentView = follow=>post({accessToken,follow},origin,"spectate").then(r=>r.json());
+    assert.deepEqual((await studentView(a.self)).roster,[]);
+    assert.equal((await studentView(a.self)).room,null);
+    assert.equal((await post({accessToken,action:"laser",enabled:true},origin,"lead")).status,403);
     assert.equal((await post({follow:a.self},origin,"spectate")).status,401);
     assert.equal((await post({accessToken:viewer},"https://other.test","spectate")).status,403);
     const watching = async follow => (await post({accessToken:viewer,follow,token:a.token,leave:true},origin,"spectate")).json();
@@ -204,6 +217,27 @@ async function test() {
     assert.equal(learner.tutorial.phase,"bragg");assert.deepEqual(learner.tutorial.board,panel);
     assert.equal(learner.tutorial.text,undefined,"Keine zusätzliche Aufgabenzeile im Zuschauerprotokoll");
     assert.ok(!(await watching(a.self)).peers.some(p=>p.id===b.self));
+    const lead = async (action,extra)=>{
+      const response=await post({accessToken:viewer,action,...extra},origin,"lead");
+      assert.equal(response.status,200);return response.json();
+    };
+    for(const action of ["hideStudents","laser","paint"])await lead(action,{enabled:true});
+    await lead("gather",{room:"vorlesung-5"});
+    const stillLearning=await watching(b.self);
+    assert.equal(stillLearning.peers.find(p=>p.id===b.self).pointing,null);
+    await wait(80);
+    const summoned=await ok({...state,token:a.token,profile:{name:"Eric"},viewerRay,ink});
+    assert.equal(summoned.leader,false);assert.deepEqual(summoned.peers,[]);assert.equal(summoned.summon.room,"vorlesung-5");
+    assert.ok((await watching(a.self)).peers.some(p=>p.id===a.self));
+    await wait(80);
+    const protectedTutorial=await ok({...state,token:b.token,tutorial:{phase:"training"}});
+    assert.equal(protectedTutorial.summon,null);
+    const teacher=await (await post({...state,accessToken:viewer,profile:{name:"Eric",form:"tall",color:"#397d51",style:"cape"}})).json();
+    assert.equal(teacher.leader,true);
+    assert.deepEqual((await studentView(teacher.self)).roster.map(p=>p.id),[teacher.self]);
+    assert.deepEqual((await studentView(teacher.self)).peers.map(p=>p.id),[teacher.self]);
+    await post({accessToken:viewer,token:teacher.token,leave:true});
+    for(const action of ["hideStudents","laser","paint"])await lead(action,{enabled:false});
     await wait(80);
     await ok({...state,token:b.token,handMenu:{pose:state.head,image:"data:text/html,not-an-image"},
       tutorial:{phase:"unknown"},head:[1,1.6,6,0,0,0,1],hands:true,pointing,annotations,ink});
@@ -278,7 +312,7 @@ async function test() {
     assert.equal(activeGrip.models[0].owner, a.self);
     const held = await ok({...state, token: newcomer.token, variantCommand: {model, variant: "co-cell"}});
     assert.equal(held.models[0].variant, "co-coordination", "Fremder Grip sperrt Ansichtswechsel");
-    for (let i = 0; i < 18; i++) assert.equal((await post({code: "falsch"}, origin, "access")).status, 401);
+    for (let i = 0; i < 16; i++) assert.equal((await post({code: "falsch"}, origin, "access")).status, 401);
     assert.equal((await post({code}, origin, "access")).status, 429);
     console.log("Multiplayer: echter lokaler HTTP-Test für Zutritt, Datenübertragung, Raumtrennung und Austritt bestanden.");
   } finally { server.close(); }

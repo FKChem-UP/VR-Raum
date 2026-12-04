@@ -18,11 +18,11 @@ const view={...component,el:{components:{},addEventListener(){}}};
 view.init();view.token="test";view.pose=[1,1.6,3,0,0,0,1];view.next=Infinity;
 let position;
 view.camera={object3D:{position:{lerp(p){position=p.values;}},quaternion:{slerp(){}}}};
-for(const distance of [1.5,2.2,.57,1,1.5]){
+for(const distance of [.57,1,1.5,2.2,0,.20,.38,.57]){
   view.tick(200,16);
   assert.equal(position[2],3+distance);
   assert.equal(view.view.textContent,`Kameraabstand: ${distance.toFixed(2).replace(".",",")} m`);
   view.onView();assert.equal(view.snap,true);
 }
 view.pose=[1,1.6,3,0,1,0,0];view.tick(200,16);
-assert.equal(position[2],3-2.2,"Der Abstand folgt der Blickrichtung, nicht der Welt-Z-Achse");
+assert.equal(position[2],3-1,"Der Abstand folgt der Blickrichtung, nicht der Welt-Z-Achse");

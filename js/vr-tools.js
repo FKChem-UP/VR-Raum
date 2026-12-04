@@ -1221,6 +1221,7 @@
         home: "Hauptmenü",
         settings: "Allgemeine Einstellungen",
         display: "Darstellung · Testprofil",
+        teaching: "Lehrleitung",
         model: "Ausgewähltes 3D-Modell",
         "laser-drawing": "Laser und Zeichnen",
         colors: "Laser- und Malfarben",
@@ -1415,6 +1416,7 @@
        * ALLGEMEINE EINSTELLUNGEN
        */
       if (this.page === "settings") {
+        if(F.Teaching?.vrLeader)button("Lehrleitung",()=>this.navigate("teaching"),"#d2e9ec");
         button(F.Settings.showPointingHands ? "Anzeige: Zeigehände (mit Controllern)" : "Anzeige: Pico-Controller",
           () => {
             F.Settings.showPointingHands = !F.Settings.showPointingHands;
@@ -1448,6 +1450,27 @@
         );
       }
 
+      if(this.page === "teaching" && F.Teaching?.vrLeader){
+        const client=F.Teaching.client;
+        const send=(action,room)=>async()=>{
+          const ok=await F.Teaching.send(client,action,room);
+          this.notify(ok?"Leitungsaktion übernommen.":"Leitungsaktion nicht verfügbar.");
+        };
+        for(const key of ["laser","paint","hideStudents"])
+          button(F.Teaching.label(key,client.policy),send(key),"#d2e9ec",!!client.policy?.[key]);
+        button("Gruppe hierher holen …",()=>this.navigate("teaching-gather"));
+        back("settings");
+        text("Laser sperren blendet Strahl und Punkt aus. Zielen und Klicken bleiben möglich.");
+      }
+      if(this.page === "teaching-gather" && F.Teaching?.vrLeader){
+        const room=F.app.currentId;
+        text(`Ziel: ${F.app.getConfig(room)?.title||room}. Laufende Tutorials bleiben unberührt.`);
+        button("Gruppe in diesen Raum holen",async()=>{
+          const ok=await F.Teaching.send(F.Teaching.client,"gather",room);
+          this.navigate("teaching");this.notify(ok?"Sammelruf gesendet.":"Sammelruf nicht verfügbar.");
+        });
+        back("teaching");
+      }
       if(this.page === "display" && F.Display){
         const display=F.Display, p=display.profile;
         const change=fn=>()=>{fn();this.render();};

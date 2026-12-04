@@ -399,7 +399,7 @@
       this.updateCursor(tools && tools.source && tools.line.visible ? tools.hit : null);
       if (this.phase === "mirror") {
         const p = this.mirror.board.object3D.getWorldPosition(this.modelWorld);
-        this.mirror.tick(tools?.source && tools.line.visible ? tools.hit : null, !!tools?.states.trigger,
+        this.mirror.tick(tools?.source ? tools.hit : null, !!tools?.states.trigger,
           Math.hypot(this.head.x-p.x,this.head.z-p.z)<1.85, F.HandMenu.opened, this.el.lastSelectedModel === this.mirror.root,
           Math.min(delta || 0,100)/1000);
         if(this.mirrorProgress!==this.mirror.step){
