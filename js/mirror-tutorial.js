@@ -81,7 +81,7 @@
       plate.quaternion.setFromUnitVectors(new T.Vector3(0,0,1), new T.Vector3(...plane(0,...solution(0,i)).normal));
       plate.visible = false; plates.push(plate);
     });
-    let step = 0, strokes = [], dotStroke, active, drawingMenu = false, message = "", waitRelease = false;
+    let step = 0, strokes = [], dotStroke, dotTrace, active, drawingMenu = false, message = "", waitRelease = false;
     const images = atoms.map((p,i) => {
       const image = make(new T.SphereGeometry(i ? 0.185 : 0.225, 16, 10), {wireframe:true});
       image.visible=false; image.raycast=function(){}; return image;
@@ -210,12 +210,13 @@
       if (!active && !v && used) { message="Jede Farbe kennzeichnet eine andere Spiegelebene."; draw(); return; }
       const start = v ? [0,0] : project(0, atoms[strokes.length+1]);
       if (!active && Math.hypot(p[0]-start[0],p[1]-start[1])>0.32) return;
-      if (!active) {stopTest(); plates.forEach((plate,i)=>{plate.visible=!hidden && i<strokes.length;});active={start:p, parts:[]};}
+      if (!active) {stopTest(); plates.forEach((plate,i)=>{plate.visible=!hidden && i<strokes.length;});active={start:p, parts:[], trace:[]};}
       const last = active.parts.at(-1);
       const part = F.Draw.sampleSurface(last, {...hit,type:"surface"});
       if (part && part!==last) active.parts.push(part);
       if (!part) return;
-      if (v) { dotStroke=part; active=null; waitRelease=true; move(11); return; }
+      if(active.trace.length<64)active.trace.push([hit.uv.x,hit.uv.y]);
+      if (v) { dotStroke=part;dotTrace=active.trace[0]; active=null; waitRelease=true; move(11); return; }
       const candidate = plane(0, active.start, p), plate = plates[strokes.length];
       if(active.accepted)return; // Weiterzeichnen, ohne die bestätigte Ebene erneut zu kippen.
       if(candidate){const n=new T.Vector3(...candidate.normal);plate.position.copy(n).multiplyScalar(candidate.offset);
@@ -229,7 +230,10 @@
       message="Die Gerade durch F und B ist die Spur der Spiegelebene in der Draufsicht.";draw();
     }
     draw();
-    return {board, root, get step(){return step;}, get drawingMenu(){return drawingMenu;}, unused(c){return !strokes.some(s=>s.color===c);},
+    return {board, root, canvas, get step(){return step;}, get drawingMenu(){return drawingMenu;}, unused(c){return !strokes.some(s=>s.color===c);},
+      spectatorStrokes(){return [...strokes,active,...(dotStroke&&dotTrace?[{trace:[dotTrace],color:dotStroke.color}]:[])].filter(s=>s?.trace?.length).map(s=>({
+        points:s.trace,color:s.color||s.parts[0]?.color
+      }));},
       click(uv){if(!uv || active)return;const x=uv.x*1024,y=(1-uv.y)*640;
         if(y>=560 && y<=628){const b=buttons.find(b=>x>=b.x && x<=b.x+b.w);if(b){waitRelease=true;b.action();}}},
       cue(){return step===6?"mirror:menu":[7,8].includes(step) && strokes.some(s=>s.color===F.Draw.color)?"mirror:color":({12:"mirror:undo",13:"mirror:model",14:"plane:start"})[step]||null;},
@@ -257,7 +261,7 @@
         if(!held)waitRelease=false;
         if(held && !waitRelease) sample(hit);
         if(active && (!held || hit?.el!==board)){
-          if(active.accepted){strokes.push({parts:active.parts,color:active.parts[0].color});active=null;waitRelease=held;
+          if(active.accepted){strokes.push({parts:active.parts,color:active.parts[0].color,trace:active.trace});active=null;waitRelease=held;
             move(strokes.length===1 ? 3 : 6+strokes.length);}
           else {active.parts.forEach(s=>F.Draw.remove(s));plates[strokes.length].visible=false;active=null;message="Noch einmal: vom markierten F durch B ziehen.";draw();}}},
       dispose(){ F.AtomPlane?.clear(root);F.releaseModel(root); F.Draw.clear(board);board.remove();root.remove();resources.forEach(r=>r.dispose()); }

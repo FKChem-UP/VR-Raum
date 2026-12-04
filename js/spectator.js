@@ -16,6 +16,7 @@
       this.onEnterVR = () => { if (this.token || this.auth) this.stop(); };
       this.onSelect = () => {
         this.follow = this.select.value; this.pose = null; this.snap = true; this.next = 0;
+        this.presentation?.clear();
         this.request?.abort(); this.request = null;
         this.client.clearModels(); this.client.showPeers([]);
         this.poll();
@@ -56,6 +57,7 @@
         const original=this.originalCamera?.object3D;
         if(original){original.getWorldPosition(this.camera.object3D.position);original.getWorldQuaternion(this.camera.object3D.quaternion);}
         c.spectating=true; this.snap=true; this.next=0;
+        this.presentation=F.SpectatorTutorial.create(this.el);
         this.toolbar.hidden=false; this.help.hidden=false; document.body.classList.add("fkc-spectating");
         this.startStatus.textContent="";
         this.poll();
@@ -63,7 +65,7 @@
       finally {clearTimeout(timer);if(this.auth===auth){this.auth=null;this.toggle.disabled=c.button.disabled=false;}}
     },
     roster(players) {
-      const items=players.map((p,i)=>[p.id,`${p.name || `Headset ${i+1}`} · ${F.app.getConfig(p.room)?.title || p.room}`]);
+      const items=players.map((p,i)=>[p.id,`${p.name || `Headset ${i+1}`} · ${p.tutorial?"Tutorial":F.app.getConfig(p.room)?.title || p.room}`]);
       const key=JSON.stringify(items);
       if(key!==this.rosterKey){
         this.rosterKey=key;
@@ -84,24 +86,31 @@
         this.roster(result.roster);
         const peer=result.peers.find(p=>p.id===this.follow);
         if(!peer){
+          this.presentation?.clear();
           this.pose=null; this.snap=true; this.client.clearModels(); this.client.showPeers([]);
           this.status.textContent=this.follow?"Person nicht mehr verfügbar. Bitte neu auswählen.":result.roster.length?"Person auswählen.":"Noch niemand im VR-Modus verbunden.";
           return;
         }
         if(F.app.currentId!==result.room){
+          this.presentation?.clear();
           this.client.clearModels(); this.client.showPeers([]);
           F.app.changeRoom(result.room); this.snap=true;
         }
         if(F.app.currentId!==result.room)return;
         const c=this.client;
-        c.room=result.room;c.showPeers(result.peers,this.follow);
-        c.remoteAnnotations=result.peers.flatMap(p=>F.SharedAnnotations.normalize(p.annotations,result.room));
-        c.receiveModels({self:"spectator",models:result.models});
-        F.SharedInk.sync(c.inkDisplays,result.peers,result.room);
+        const visible=peer.tutorial?[peer]:result.peers;
+        if(peer.tutorial&&!this.inTutorial)c.clearModels();
+        this.inTutorial=!!peer.tutorial;
+        c.room=result.room;c.showPeers(visible,this.follow);
+        c.remoteAnnotations=visible.flatMap(p=>F.SharedAnnotations.normalize(p.annotations,result.room));
+        if(!peer.tutorial)c.receiveModels({self:"spectator",models:result.models});
+        F.SharedInk.sync(c.inkDisplays,visible,result.room);
+        this.presentation?.update(peer);
         this.pose=peer.head;this.didFollow=true;
-        this.status.textContent=`Perspektive: ${peer.profile.name || "Headset"}`;
+        this.status.textContent=`Perspektive: ${peer.profile.name || "Headset"}${peer.tutorial?" · Tutorial":""}`;
       } catch {
         if(this.request===request){this.pose=null;this.snap=true;this.client.clearModels();this.client.showPeers([]);
+          this.presentation?.clear();
           this.status.textContent="Keine Verbindung zur Zuschaueransicht. Ist der aktualisierte Server online?";}
       } finally {clearTimeout(timer);if(this.request===request)this.request=null;}
     },
@@ -123,6 +132,7 @@
           headers:{"Content-Type":"application/json"},body:JSON.stringify({accessToken:this.token,leave:true,endSession:true})}).catch(()=>{});
       }
       this.token=this.follow=this.pose=null;this.rosterKey=null;
+      this.presentation?.dispose();this.presentation=null;this.inTutorial=false;
       c.clearModels();c.showPeers([]);c.spectating=false;c.room=null;
       this.originalCamera?.setAttribute("camera","active",true);
       this.camera?.remove();this.camera=null;

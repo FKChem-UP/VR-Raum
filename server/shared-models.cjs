@@ -16,7 +16,7 @@ function sharedModels() {
     t[11] >= 0.02 && t[11] <= 10;
 
   return function update(room, id, command, peers, variantCommand) {
-    const active = new Map([...peers.values()].map(peer => [peer.id, peer.room]));
+    const active = new Map([...peers.values()].filter(peer=>!peer.tutorial).map(peer => [peer.id, peer.room]));
     for (const [key, models] of rooms) {
       if (![...active.values()].includes(key)) { rooms.delete(key); continue; }
       for (const model of models.values()) if (active.get(model.owner) !== key) model.owner = null;

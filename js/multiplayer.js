@@ -16,6 +16,13 @@
     return [origin.x, origin.y, origin.z, point.x, point.y, point.z];
   }
 
+  function viewerRay() {
+    const tools=document.getElementById(F.HandMenu.laserHand()+"Hand")?.components?.["fkc-controller"];
+    if(!tools?.source||!tools.line?.visible||F.Menu?.opened)return null;
+    const end=tools.hit?.point || tools.endpoint;
+    return end?[...tools.origin.toArray(),...end.toArray()]:null;
+  }
+
   AFRAME.registerComponent("fkc-multiplayer", {
     init() {
       this.avatars = new Map();
@@ -419,9 +426,13 @@
         avatar.beam.visible = avatar.dot.visible = Array.isArray(ray) && ray.length === 6 && ray.every(Number.isFinite);
         if (avatar.beam.visible) {
           const lecture = this.room === "vorlesung-5";
-          avatar.dot.scale.setScalar(lecture ? 2.5 : 1);
-          avatar.dot.material.color.set(lecture ? "#ffe26b" : profile.color || "#31749b");
-          avatar.beam.material.color.set(lecture ? "#ffe26b" : profile.color || "#31749b");
+          const presenter = peer.id===followed;
+          avatar.dot.scale.setScalar(lecture || presenter ? 2.5 : 1);
+          avatar.dot.material.color.set(lecture || presenter ? "#ffe26b" : profile.color || "#31749b");
+          avatar.beam.material.color.set(lecture || presenter ? "#ffe26b" : profile.color || "#31749b");
+          avatar.dot.material.depthTest = !(presenter && (peer.handMenu || peer.tutorial));
+          avatar.dot.material.transparent = !avatar.dot.material.depthTest;
+          avatar.dot.renderOrder = presenter ? 10020 : 0;
           const position = avatar.beam.geometry.attributes.position;
           position.array.set(ray);
           position.needsUpdate = true;
@@ -434,6 +445,46 @@
       for (const [id, avatar] of this.avatars) if (!visible.has(id)) {
         avatar.dispose(); this.avatars.delete(id);
       }
+    },
+
+    viewerPanel(object, canvas, time, strokes=[]) {
+      if(!object?.visible||!canvas)return null;
+      this.panelSnapshots ||= new WeakMap();
+      let cache=this.panelSnapshots.get(canvas);
+      if(!cache||time>=cache.next){
+        const thumb=this.panelThumb ||= document.createElement("canvas");
+        let image;
+        for(const width of [420,328,260,196]){
+          thumb.width=width;thumb.height=Math.round(width*canvas.height/canvas.width);
+          const ctx=thumb.getContext("2d");ctx.drawImage(canvas,0,0,thumb.width,thumb.height);
+          ctx.lineWidth=2;ctx.lineCap="round";
+          for(const stroke of strokes){
+            ctx.strokeStyle=stroke.color||"#365c78";ctx.beginPath();
+            if(stroke.points.length===1){const [x,y]=stroke.points[0];ctx.fillStyle=ctx.strokeStyle;
+              ctx.arc(x*thumb.width,(1-y)*thumb.height,2,0,2*Math.PI);ctx.fill();continue;}
+            stroke.points.forEach(([x,y],i)=>{if(i)ctx.lineTo(x*thumb.width,(1-y)*thumb.height);else ctx.moveTo(x*thumb.width,(1-y)*thumb.height);});
+            ctx.stroke();
+          }
+          image=thumb.toDataURL("image/jpeg",.52);
+          if(image.length<=7600)break;
+        }
+        cache={image:image.length<=7600?image:null,next:time+400};this.panelSnapshots.set(canvas,cache);
+      }
+      return cache.image ? {pose:pack(object.getWorldPosition(this.position),object.getWorldQuaternion(this.quaternion)),
+        image:cache.image,scale:object.scale.x} : null;
+    },
+
+    viewerTutorial(time) {
+      const t=this.el.components["fkc-tutorial"];
+      if(!F.Tutorial?.active||!t?.phase)return null;
+      const root=t.phase==="mirror"?t.mirror?.root:t.target;
+      const body=root?.querySelector(".manip-body")?.object3D;
+      const b=t.animation?.state;
+      return {phase:t.phase,board:this.viewerPanel(t.board.object3D,t.canvas,time),
+        drawing:this.viewerPanel(t.mirror?.board.object3D,t.mirror?.canvas,time,t.mirror?.spectatorStrokes?.()),
+        model:body?pack(body.getWorldPosition(this.position),body.getWorldQuaternion(this.quaternion)):null,
+        scale:body?.scale.x,variant:root?.fkcVariantId,hideH:root?.fkcHideHydrogen,
+        bragg:b?{source:b.source,angle:b.angle,time:b.time}:null};
     },
 
     async update(data, request) {
@@ -478,7 +529,7 @@
       this.displayAnnotations();
       if (!this.endpoint || !this.el.is("vr-mode")) return;
       const room = F.app?.currentId;
-      if (F.Tutorial?.active || !room || room === F.StructureRoom?.config.id || F.app.pendingSpawn) {
+      if (!room || room === F.StructureRoom?.config.id || F.app.pendingSpawn) {
         if (this.room) this.clearPresence();
         return;
       }
@@ -514,6 +565,12 @@
         annotations: F.SharedAnnotations.collect(this.el, room),
         ink: F.SharedInk.collect(room),
         variantCommand: this.variantRequests.values().next().value};
+      const tutorial=this.viewerTutorial(time), handMenu=this.el.components["fkc-hand-menu"];
+      data.tutorial=tutorial;
+      data.handMenu=F.HandMenu?.opened?this.viewerPanel(handMenu?.root?.object3D,handMenu?.canvas,time):null;
+      data.viewerRay=viewerRay();
+      if(tutorial){data.annotations=[];data.ink=[];data.modelCommand=null;data.variantCommand=null;}
+      else if(JSON.stringify(data).length>26500)data.handMenu=null; // Preserve the existing presence/ink size budget.
       for (const hand of ["left", "right"]) {
         const space = F.getSource(this.el, hand)?.gripSpace;
         const pose = space && frame.getPose(space, reference);

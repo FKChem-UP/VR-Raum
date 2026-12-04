@@ -98,8 +98,9 @@ async function testClientOptIn() {
   assert.match(client.status.textContent, /Multiplayer erfolgreich betreten/);
   assert.equal(requests.at(-1).body.accessToken, "test-session");
   F.Tutorial = {active: true};
+  F.getRig = () => null;
   client.tick(1);
-  assert.equal(client.room, null, "Tutorial ist vom Pilot getrennt");
+  assert.equal(client.room, null, "Ohne gültiges XR-Tracking wird keine Pose übertragen");
   client.exit();
   assert.equal(client.endpoint, null);
   assert.equal(client.accessToken, null);
@@ -189,6 +190,23 @@ async function test() {
     const fromOther = await watching(otherRoom.self);
     assert.equal(fromOther.room,"team-a");assert.equal(fromOther.peers[0].id,otherRoom.self);
     assert.deepEqual((await watching("gone")).peers,[]);
+    const image="data:image/jpeg;base64,AAAA";
+    const panel={pose:state.head,image,scale:1.15};
+    const viewerRay=[0,1.5,4,0,1.5,2];
+    await wait(80);
+    const learning=await ok({...state,token:b.token,handMenu:panel,viewerRay,
+      tutorial:{phase:"bragg",board:panel,bragg:{source:"mo",angle:21,time:2}}});
+    assert.equal(learning.self,b.self);assert.deepEqual(learning.peers,[]);
+    const followed=await watching(b.self);
+    assert.equal(followed.roster.find(p=>p.id===b.self).tutorial,true);
+    const learner=followed.peers.find(p=>p.id===b.self);
+    assert.deepEqual(learner.handMenu,panel);assert.deepEqual(learner.pointing,viewerRay);
+    assert.equal(learner.tutorial.phase,"bragg");assert.deepEqual(learner.tutorial.board,panel);
+    assert.ok(!(await watching(a.self)).peers.some(p=>p.id===b.self));
+    await wait(80);
+    await ok({...state,token:b.token,handMenu:{pose:state.head,image:"data:text/html,not-an-image"},
+      tutorial:{phase:"unknown"},head:[1,1.6,6,0,0,0,1],hands:true,pointing,annotations,ink});
+    assert.equal((await watching(b.self)).peers.find(p=>p.id===b.self).handMenu,null);
     await wait(80);
     const update = await ok({...state, token: a.token});
     assert.equal(update.token, a.token);

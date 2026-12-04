@@ -32,6 +32,19 @@ function createServer(origin, accessCode) {
     Math.hypot(value[3] - value[0], value[4] - value[1], value[5] - value[2]) <= 25.01;
   const publicPeer = ({id, head, left, right, hands, profile, pointing, annotations, ink}) =>
     ({id, head, left, right, hands, profile, pointing, annotations, ink});
+  const phases = ["question","training","structure-practice","bragg","mirror"];
+  const panel = value => value && pose(value.pose) && typeof value.image === "string" && value.image.length <= 7600 &&
+    /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value.image) ? {pose:value.pose,image:value.image,
+      scale:Number.isFinite(value.scale)?Math.max(.75,Math.min(1.25,value.scale)):1} : null;
+  function tutorial(value) {
+    if (!value || !phases.includes(value.phase)) return null;
+    const b=value.bragg;
+    return {phase:value.phase, board:panel(value.board), drawing:panel(value.drawing),
+      model:pose(value.model)?value.model:null, scale:Number.isFinite(value.scale)?Math.min(5,Math.max(.05,value.scale)):1,
+      variant:value.variant==="tutorial-coordination"?value.variant:"tutorial-complex", hideH:value.hideH===true,
+      bragg:b && ["cu","mo"].includes(b.source) && Number.isFinite(b.angle) && b.angle>=10 && b.angle<=105 &&
+        Number.isFinite(b.time) && b.time>=0 && b.time<=7200 ? {source:b.source,angle:b.angle,time:b.time} : null};
+  }
 
   return http.createServer({requestTimeout: 5000, headersTimeout: 5000, maxHeaderSize: 8192}, async (req, res) => {
     if (req.url === "/health" && req.method === "GET") return reply(res, 200, {ok: true});
@@ -75,9 +88,11 @@ function createServer(origin, accessCode) {
       if (req.url === "/spectate") {
         // Read-only: no peer/slot is created, and presence commands are ignored.
         const players = [...peers.values()];
-        const roster = players.map(({id,room,profile}) => ({id,room,name:profile.name}));
+        const roster = players.map(({id,room,profile,tutorial}) => ({id,room,name:profile.name,tutorial:Boolean(tutorial)}));
         const room = players.find(peer => peer.id === data.follow)?.room ?? null;
-        const nearby = room ? players.filter(peer => peer.room === room).map(publicPeer) : [];
+        const nearby = room ? players.filter(peer => peer.room === room && (!peer.tutorial || peer.id===data.follow)).map(peer =>
+          peer.id===data.follow ? {...publicPeer(peer), handMenu:peer.handMenu, tutorial:peer.tutorial,
+            pointing:peer.viewerRay || peer.pointing} : publicPeer(peer)) : [];
         return reply(res, 200, {roster, room, peers:nearby, models:updateModels(room,null,null,peers)});
       }
       const free = (room, exclude) => available([...peers].filter(([key, peer]) =>
@@ -119,12 +134,14 @@ function createServer(origin, accessCode) {
         }
       }
       const self = prior?.id || randomUUID();
+      const lesson=tutorial(data.tutorial);
       peers.set(token, {id: self, room: data.room, time: now, accessToken: data.accessToken,
-        head: data.head, left: data.left, right: data.right, hands: data.hands === true, profile, pointing: data.pointing ?? null,
-        annotations: annotations(data.annotations, data.room), ink: ink(data.ink,data.room)});
-      const nearby = [...peers].filter(([key, peer]) => key !== token && peer.room === data.room)
+        head: data.head, left: data.left, right: data.right, hands: data.hands === true, profile, pointing: lesson?null:data.pointing ?? null,
+        handMenu:panel(data.handMenu), tutorial:lesson, viewerRay:ray(data.viewerRay)?data.viewerRay:null,
+        annotations: lesson?[]:annotations(data.annotations, data.room), ink: lesson?[]:ink(data.ink,data.room)});
+      const nearby = [...peers].filter(([key, peer]) => !lesson && !peer.tutorial && key !== token && peer.room === data.room)
         .map(([, peer]) => publicPeer(peer));
-      const models = updateModels(data.room, self, data.modelCommand, peers, data.variantCommand);
+      const models = updateModels(data.room, self, lesson?null:data.modelCommand, peers, lesson?null:data.variantCommand);
       reply(res, 200, {token, self, profile, peers: nearby, models});
     } catch {
       if (!res.destroyed) reply(res, 400, {error: "Ungültige Nachricht"});
