@@ -780,23 +780,41 @@
       const mouse = new T.Vector2();
 
       let pointerStart = null;
+      const leftMouse = event => (event.buttons & 1) !== 0 && event.pointerType === "mouse";
+      const blocked = () => immersive(this.scene) || F.Menu?.opened || this.scene.components?.["fkc-multiplayer"]?.spectating;
 
       canvas.addEventListener("pointerdown", event => {
-        if (event.button !== 0 || immersive(this.scene)) return;
+        if (event.button !== 0 || blocked()) return;
 
         pointerStart = {
           x: event.clientX,
-          y: event.clientY
+          y: event.clientY,
+          lastX:event.clientX,lastY:event.clientY,id:event.pointerId,drag:false
         };
+        if(leftMouse(event))canvas.setPointerCapture?.(event.pointerId);
+      });
+
+      canvas.addEventListener("pointermove",event=>{
+        const p=pointerStart;
+        if(!p||p.id!==event.pointerId||!leftMouse(event)||blocked())return;
+        if(!p.drag && Math.hypot(event.clientX-p.x,event.clientY-p.y)<=6)return;
+        p.drag=true;
+        const look=document.getElementById("camera")?.components["look-controls"];
+        if(look?.yawObject&&look.pitchObject){
+          look.yawObject.rotation.y-=(event.clientX-p.lastX)*.002;
+          look.pitchObject.rotation.x=Math.max(-Math.PI/2,Math.min(Math.PI/2,
+            look.pitchObject.rotation.x-(event.clientY-p.lastY)*.002));
+        }
+        p.lastX=event.clientX;p.lastY=event.clientY;
       });
 
       canvas.addEventListener("pointerup", event => {
-        if (!pointerStart || event.button !== 0) return;
+        if (!pointerStart || pointerStart.id!==event.pointerId || event.button !== 0) return;
 
         const start = pointerStart;
         pointerStart = null;
 
-        if (immersive(this.scene)) return;
+        if (blocked() || start.drag) return;
 
         if (Math.hypot(
           event.clientX - start.x,
@@ -860,6 +878,7 @@
       canvas.addEventListener("pointercancel", () => {
         pointerStart = null;
       });
+      canvas.addEventListener("lostpointercapture", () => {pointerStart=null;});
     },
 
     changeRoom: function (id) {

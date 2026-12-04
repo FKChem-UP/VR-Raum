@@ -14,7 +14,7 @@
       this.exit = get("spectator-exit"); this.help = get("spectator-help");
       this.view = get("spectator-view");
       this.target = new T.Vector3(); this.rotation = new T.Quaternion();
-      this.offset = new T.Vector3(); this.distanceIndex = 3;
+      this.offset = new T.Vector3(); this.distanceIndex = 0;
       this.updateDistanceLabel();
       this.onView = () => {
         this.distanceIndex=(this.distanceIndex+1)%distances.length;

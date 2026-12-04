@@ -4,14 +4,32 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+class Vec {
+  constructor(...values){this.set(...(values.length?values:[0,0,0]));}
+  set(...values){this.values=values;return this;}
+  get x(){return this.values[0];} get y(){return this.values[1];} set y(value){this.values[1]=value;}
+  copy(other){return this.set(...other.values);}
+  lerp(other,f){return this.set(...this.values.map((v,i)=>v+(other.values[i]-v)*f));}
+  subVectors(a,b){return this.set(...a.values.map((v,i)=>v-b.values[i]));}
+  length(){return Math.hypot(...this.values);}
+  lengthSq(){return this.dot(this);}
+  multiplyScalar(f){return this.set(...this.values.map(v=>v*f));}
+  addScaledVector(other,f){return this.set(...this.values.map((v,i)=>v+other.values[i]*f));}
+  dot(other){return this.values.reduce((s,v,i)=>s+v*other.values[i],0);}
+  normalize(){return this.multiplyScalar(1/(this.length()||1));}
+}
 class Group {
   constructor() {
     this.children = [];
-    const vector = () => ({set(...values) { this.values = values; }});
+    const vector = () => new Vec();
     this.position = vector();
     this.scale = vector();
     this.rotation = {};
+    this.visible=true;
+    this.quaternion={setFromUnitVectors(){}};
   }
+  localToWorld(p){return p.addScaledVector(this.position,1);}
+  worldToLocal(p){return p.addScaledVector(this.position,-1);}
   add(...objects) { this.children.push(...objects); }
   removeFromParent() { this.removed = true; }
 }
@@ -23,7 +41,7 @@ let disposedControllers = 0;
 const F = {Settings: {}, PicoModels: {build: () => ({group: new Group(), dispose() { disposedControllers++; }})}};
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/avatar-model.js"), "utf8"), {
   window: {FKCVR: F}, document: {createElement: () => ({getContext: () => ({fillRect() {}, fillText() {}})})},
-  AFRAME: {THREE: {Group, Mesh, SphereGeometry: Resource, CylinderGeometry: Resource, TorusGeometry: Resource,
+  AFRAME: {THREE: {Group, Mesh, Vector3:Vec, SphereGeometry: Resource, CylinderGeometry: Resource, TorusGeometry: Resource,
     BoxGeometry: Resource, MeshStandardMaterial: Resource, CanvasTexture: Resource,
     Sprite: class extends Group { constructor(material) { super(); this.material = material; } },
     SpriteMaterial: class extends Resource { constructor(options) { super(); Object.assign(this, options); } }}}
@@ -42,6 +60,14 @@ const avatar = models.build("participant");
 assert.equal(avatar.group.children.length, 4);
 assert.ok(avatar.head.children.length >= 7);
 assert.ok(avatar.body.children.length >= 2);
+const forearms=avatar.body.children.filter(mesh=>mesh.name==="avatar-forearm");
+assert.equal(forearms.length,2);
+avatar.left.position.set(-.25,-.42,-.32);avatar.right.position.set(.25,-.42,-.32);
+avatar.updateArms(false);assert.ok(forearms.every(mesh=>mesh.visible&&mesh.scale.y>0));
+const controllerForearm=forearms[0].position.values.slice();
+avatar.updateArms(true);assert.notDeepEqual(forearms[0].position.values,controllerForearm);
+avatar.left.visible=false;avatar.updateArms(true);assert.equal(forearms[0].visible,false);
+avatar.body.visible=false;avatar.updateArms(true);assert.equal(forearms[1].visible,false);
 avatar.setHands(true);
 assert.equal(avatar.left.children[0].visible, false);
 assert.equal(avatar.right.children[1].visible, true);
@@ -87,7 +113,9 @@ for (const form of ["broad", "compact"]) {
 }
 narrow.dispose();
 broad.dispose();
-for(const form of Object.keys(require("../js/avatar-profile.js").animals)){
+const animals=Object.keys(require("../js/avatar-profile.js").animals);
+assert.equal(animals.length,17);
+for(const form of animals){
   const animal=models.build("animal",{form,style:"none"});
   const skull=animal.head.children.find(mesh=>mesh.name===`animal-${form}`);
   const torso=animal.body.children.find(mesh=>mesh.name==="animal-torso");
@@ -95,7 +123,7 @@ for(const form of Object.keys(require("../js/avatar-profile.js").animals)){
   assert.ok(animal.body.children.length<=6);
   assert.deepEqual(torso.geometry.args,[1,10,8]);
   const tail=animal.body.children.find(mesh=>mesh.name==="animal-tail");
-  assert.equal(Boolean(tail),form!=="koala");
+  assert.equal(Boolean(tail),!["koala","frog"].includes(form));
   animal.dispose();assert.equal(torso.geometry.disposed,true);
 }
 console.log("Avatar: stabiles Aussehen, Körperteile, Zeigehände und Freigabe geprüft.");

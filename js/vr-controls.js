@@ -1154,7 +1154,7 @@ window.FKCVR = window.FKCVR || {};
         )) return;
 
         if ([
-          "KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE",
+          "KeyW", "KeyA", "KeyS", "KeyD",
           "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"
         ].includes(event.code)) {
           this.keys.add(event.code);
@@ -1256,11 +1256,6 @@ window.FKCVR = window.FKCVR || {};
         if (this.keys.has("KeyD") || this.keys.has("ArrowRight")) x++;
         if (this.keys.has("KeyW") || this.keys.has("ArrowUp")) y--;
         if (this.keys.has("KeyS") || this.keys.has("ArrowDown")) y++;
-
-        const turn = (this.keys.has("KeyQ") ? 1 : 0) -
-          (this.keys.has("KeyE") ? 1 : 0);
-
-        if (turn) this.rotateAroundHead(turn * 1.5 * seconds);
 
         this.move(x, y, this.data.desktopSpeed, delta);
         return;

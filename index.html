@@ -6,12 +6,12 @@
 
   <title>FKC-VR – Virtuelle Festkörperchemie</title>
 
-  <link rel="stylesheet" href="./styles.css?v=7">
+  <link rel="stylesheet" href="./styles.css?v=8">
   <script defer src="./js/room-entry-gate.js?v=4"></script>
 
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
 
-    <script defer src="./js/vr-controls.js?v=11"></script>
+    <script defer src="./js/vr-controls.js?v=12"></script>
   <script defer src="./js/room-builder.js?v=15"></script>
   <script defer src="./js/display-settings.js?v=1"></script>
 
@@ -38,8 +38,8 @@
   <script defer src="./js/atom-plane.js?v=6"></script>
   <script defer src="./js/structure-analysis.js?v=2"></script>
   <script defer src="./js/hand-menu.js?v=64"></script>
-  <script defer src="./js/avatar-profile.js?v=3"></script>
-  <script defer src="./js/avatar-model.js?v=9"></script>
+  <script defer src="./js/avatar-profile.js?v=4"></script>
+  <script defer src="./js/avatar-model.js?v=10"></script>
   <script defer src="./js/pico-controller-model.js?v=7"></script>
   <script defer src="./js/bragg-tutorial.js?v=14"></script>
   <script defer src="./js/mirror-tutorial.js?v=14"></script>
@@ -65,10 +65,10 @@
   <script defer src="./js/shared-annotations.js?v=3"></script>
   <script defer src="./js/shared-ink.js?v=1"></script>
   <script defer src="./js/teaching-controls.js?v=1"></script>
-  <script defer src="./js/multiplayer.js?v=23"></script>
+  <script defer src="./js/multiplayer.js?v=25"></script>
   <script defer src="./js/spectator-tutorial.js?v=2"></script>
-  <script defer src="./js/spectator.js?v=7"></script>
-  <script defer src="./js/app.js?v=25"></script>
+  <script defer src="./js/spectator.js?v=8"></script>
+  <script defer src="./js/app.js?v=26"></script>
 </head>
 
 <body>
@@ -90,18 +90,22 @@
     </div>
     <p id="current-room">Begrüßungsraum</p>
     <section id="multiplayer-panel" class="tool-section" aria-labelledby="multiplayer-title">
-      <h2 id="multiplayer-title">Gemeinsam im Multiplayer</h2>
-      <p>Gemeinsam beitreten, dann VR starten. Die Lehrleitung kann deiner Perspektive folgen und dabei Handmenü und Tutorial sehen.</p>
-      <label for="multiplayer-code">Leitungspasswort (optional)</label>
-      <input id="multiplayer-code" type="password" maxlength="128" autocomplete="new-password" autocapitalize="none" spellcheck="false" aria-describedby="multiplayer-code-help">
-      <p id="multiplayer-code-help">Nur für die Lehrleitung. Alle anderen lassen das Feld leer.</p>
-      <button id="multiplayer-toggle" type="button" class="primary-button">Gemeinsam beitreten</button>
+      <h2 id="multiplayer-title">Zutritt</h2>
+      <div class="entry-actions">
+        <button id="single-entry" type="button">Einzelzutritt</button>
+        <button id="multiplayer-toggle" type="button" class="primary-button">Multiplayer</button>
+        <button id="spectator-toggle" type="button">Person verfolgen (PC)</button>
+      </div>
       <p id="multiplayer-status" role="status">Einzelmodus</p>
-      <button id="spectator-toggle" type="button">Person verfolgen (PC)</button>
-      <p>Normale Zuschauer folgen nur der Lehrleitung. Um Studierenden zu folgen, zuerst das Leitungspasswort eingeben.</p>
       <p id="spectator-start-status" role="status"></p>
       <details>
-      <summary>Avatar und Spitzname ändern</summary>
+        <summary>Admin · Lehrleitung</summary>
+        <label for="multiplayer-code">Leitungspasswort (optional)</label>
+        <input id="multiplayer-code" type="password" maxlength="128" autocomplete="new-password" autocapitalize="none" spellcheck="false" aria-describedby="multiplayer-code-help">
+        <p id="multiplayer-code-help">Danach Multiplayer oder Person verfolgen wählen. Ohne Leitungspasswort können Zuschauer nur der Lehrleitung folgen. Die Lehrleitung kann Handmenü und Tutorial der verfolgten Person sehen.</p>
+      </details>
+      <details open>
+      <summary>Avatar und Name</summary>
       <p>Ein Tierprofil ist vorausgewählt. Name und Aussehen lassen sich unabhängig ändern.</p>
       <label for="multiplayer-name">Anzeigename</label>
       <input id="multiplayer-name" type="text" maxlength="24" autocomplete="off">
@@ -110,6 +114,9 @@
         <option value="fox">Fuchs</option><option value="rabbit">Hase</option><option value="cat">Katze</option>
         <option value="bear">Bär</option><option value="owl">Eule</option><option value="panda">Panda</option>
         <option value="mouse">Maus</option><option value="penguin">Pinguin</option><option value="koala">Koala</option>
+        <option value="dog">Hund</option><option value="deer">Reh</option><option value="elephant">Elefant</option>
+        <option value="zebra">Zebra</option><option value="tiger">Tiger</option><option value="raccoon">Waschbär</option>
+        <option value="frog">Frosch</option><option value="crocodile">Krokodil</option>
         <option value="classic">Standard</option><option value="slim">Schmal</option><option value="broad">Breit</option>
         <option value="round">Rund</option><option value="tall">Länglich</option>
         <option value="compact">Kompakt</option><option value="oval">Oval</option>
@@ -162,8 +169,8 @@
       <button id="open-menu" type="button" class="primary-button">Menü &amp; Einstellungen</button>
       <button id="room-access-forget" type="button">Raumzugang vergessen</button>
     </div>
-    <p class="short-help"><strong>Ohne Brille:</strong> WASD / Pfeiltasten: laufen · Q / E: drehen.<br>
-      Maus ziehen: umsehen · Modell anklicken: auswählen.</p>
+    <p class="short-help"><strong>Ohne Brille:</strong> WASD / Pfeiltasten: laufen.<br>
+      Mit gedrückter linker Maustaste ziehen: umsehen · kurz klicken: auswählen.</p>
 
     <section id="desktop-model-tools" class="tool-section">
       <h2>Modell bearbeiten</h2>
@@ -243,8 +250,8 @@
 
       <p>
         <strong>Browser:</strong>
-        WASD oder Pfeiltasten zum Laufen, Q/E zum Drehen.
-        Mit gedrückter Maustaste ziehen, um sich umzusehen.
+        WASD oder Pfeiltasten zum Laufen.
+        Mit gedrückter linker Maustaste ziehen, um sich umzusehen.
         Raumtafeln anklicken, um einen Raum zu betreten.
       </p>
 
@@ -354,7 +361,7 @@
     <label for="spectator-person">Person verfolgen</label>
     <select id="spectator-person"><option value="">Person auswählen …</option></select>
     <button id="spectator-fullscreen" type="button">Vollbild</button>
-    <button id="spectator-view" type="button" title="Zum nächsten Kameraabstand wechseln">Kameraabstand: 0,57 m</button>
+    <button id="spectator-view" type="button" title="Zum nächsten Kameraabstand wechseln">Kameraabstand: 0,00 m</button>
     <button id="spectator-exit" type="button">Beenden</button>
     <span id="spectator-status" role="status"></span>
     <small id="spectator-help" hidden>Nachgebildete Sicht · kein Videostream</small>
@@ -400,7 +407,7 @@
         id="camera"
         camera="near: 0.02; far: 120"
         position="0 1.6 0"
-        look-controls="pointerLockEnabled: false"
+        look-controls="pointerLockEnabled: false; mouseEnabled: false; touchEnabled: false; magicWindowTrackingEnabled: false"
       ></a-entity>
 
       <a-entity

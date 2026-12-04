@@ -43,6 +43,7 @@
         this.codeInput.type = "text";
       }
       this.button = document.getElementById("multiplayer-toggle");
+      this.single = document.getElementById("single-entry");
       this.status = document.getElementById("multiplayer-status");
       this.availability = document.getElementById("multiplayer-availability");
       this.turn = document.getElementById("multiplayer-preview-turn");
@@ -51,6 +52,14 @@
       this.urlInput.value = new URLSearchParams(window.location.search).get("multiplayer") ||
         "https://fkc-vr-multiplayer.onrender.com";
       this.toggle = () => this.endpoint ? this.leave() : this.join();
+      this.enterSingle = () => {
+        if(this.endpoint||this.accessRequest)this.leave();
+        this.codeInput.value="";
+        this.status.textContent="Einzelmodus · am PC direkt erkunden oder VR starten.";
+        const start=document.getElementById("start-vr");
+        (start&&!start.disabled?start:document.getElementById("room-select"))?.focus();
+      };
+      this.single?.addEventListener("click",this.enterSingle);
       this.exit = () => { if (this.endpoint) this.leave(); };
       this.refresh = () => {
         this.dice.disabled = Boolean(this.endpoint || this.accessRequest);
@@ -220,8 +229,15 @@
         this.preview.avatar?.dispose();
         this.preview.avatar = F.AvatarModels.build("preview", profile);
         const avatar = this.preview.avatar;
-        avatar.left.visible = avatar.right.visible = false;
         scene.add(avatar.group);
+        const animal=Object.hasOwn(F.AvatarProfile.animals,profile.form);
+        avatar.left.visible = avatar.right.visible = !animal;
+        if(!animal){
+          avatar.left.position.set(-.23,-.56,-.09);
+          avatar.right.position.set(.23,-.56,-.09);
+          avatar.setHands(F.AvatarModels.showsHands());
+          avatar.updateArms(F.AvatarModels.showsHands());
+        }
         camera.position.set(this.previewBack ? 0.35 : -0.35, 0.04, this.previewBack ? 1.52 : -1.52);
         camera.lookAt(0, -0.19, 0);
         renderer.render(scene, camera);
@@ -395,7 +411,7 @@
       this.codeInput.disabled = this.button.disabled = false;
       Object.values(this.inputs).forEach(input => { input.disabled = false; });
       this.endpoint = null;
-      this.button.textContent = "Gemeinsam beitreten";
+      this.button.textContent = "Multiplayer";
       this.status.textContent = "Einzelmodus";
       this.availability.textContent = "Avatar bei Bedarf ändern und gemeinsam beitreten.";
       this.refresh();
@@ -454,6 +470,7 @@
           avatar.body.rotation.y = Math.atan2(-this.position.x, -this.position.z);
         }
         avatar.setHands(peer.hands === true);
+        avatar.updateArms(peer.hands === true);
         const ray = peer.pointing;
         avatar.beam.visible = avatar.dot.visible = Array.isArray(ray) && ray.length === 6 && ray.every(Number.isFinite);
         if (avatar.beam.visible) {
@@ -639,6 +656,7 @@
       this.preview?.avatar?.dispose();
       this.preview?.renderer.dispose();
       this.button.removeEventListener("click", this.toggle);
+      this.single?.removeEventListener("click",this.enterSingle);
       this.el.removeEventListener("exit-vr", this.exit);
     }
   });
