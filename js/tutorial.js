@@ -5,11 +5,11 @@
   const source = "assets/structures/Co-Produkt1.cif";
   const modelPosition = [-0.65, 1.3, 3.5];
   const boardWidth = 1.4, boardHeight = 0.875;
-  const tasks = ["Bewegen und drehen", "Greifen und bewegen", "Mit zwei Grips vergrößern",
+  const tasks = ["Zum Molekül gehen", "Greifen und bewegen", "Mit zwei Grips vergrößern",
     "Modellmenü öffnen", "Koordinationsansicht wählen", "Eine Distanz messen", "Einen Winkel messen",
     "Zum Co-Komplex wechseln", "H-Atome ausblenden", "Nachbarmoleküle bei 3 Å zeigen",
     "Ein transparentes Molekül übernehmen", "Vorschau ausschalten"];
-  const hints = ["Links bewegen, rechts drehen. Geh zum Co-Modell.",
+  const hints = ["Geh zum Molekül (Co-Komplex): links laufen, rechts drehen.",
     "Halte einen Grip und verschiebe das Modell mindestens 15 cm.",
     "Halte beide Grips und zieh die Hände auseinander (140 %).",
     "Lass beide Grips los. Dreh die Hand ohne Laser zu dir.",
@@ -22,6 +22,11 @@
     "Klicke mit dem Trigger auf ein transparentes Molekül, nicht auf ein einzelnes Ion.",
     "Nachbarn hinzufügen → Vorschau ausschalten. Deine Auswahl bleibt."];
   const palm = hand => hand === "left" ? "rechte Handfläche" : "linke Handfläche";
+  // Fester Versatz in der Trainingswelt: Bewegung verschiebt die Tafel,
+  // Kopf- oder Joystickdrehung lässt sie nicht um den Nutzer herumwandern.
+  function boardPosition(head, out) {
+    return out.set(head.x + 1.16, head.y + 0.02, head.z - 1.38);
+  }
   const taskWindow = (length, current) => Array.from({length:6},(_,slot)=>current+slot-2)
     .filter(index=>index>=0 && index<length);
   const menuTargets = {4: "variant:tutorial-coordination", 5: "measure:distance", 6: "measure:angle",
@@ -37,7 +42,7 @@
       Math.abs(previous.y + t * (current.y - previous.y)) <= height / 2;
   }
   F.Tutorial = {
-    active: false, crossed, hasSelectedMolecule, palm, taskWindow,
+    active: false, crossed, hasSelectedMolecule, palm, taskWindow, boardPosition,
     allowsModel(root) { return !!root && ["tutorial-co-model", "tutorial-bf3-model"].includes(root.id) && this.active && root.object3D.visible; },
     allowsPull(root) { return root?.id === "tutorial-bf3-model" && this.allowsModel(root); },
     measurementTarget(mesh, mode) {
@@ -194,9 +199,11 @@
       this.material.needsUpdate = true;
       this.board.getObject3D("mesh").renderOrder = question ? 10000 : 0;
       this.cursorMaterial.depthTest = !question;
-      this.board.object3D.position.set(phase === "question" ? 0 : 0.8, this.head.y,
-        phase === "question" ? 5.1 : 2.75);
-      this.board.object3D.rotation.set(0, 0, 0);
+      if (question) {
+        this.board.object3D.position.set(0, this.head.y, 5.1);
+        this.board.object3D.rotation.set(0, 0, 0);
+      }
+      else this.followBoard();
       this.board.object3D.visible = true;
       this.cursor.visible = false;
       this.previous = null;
@@ -341,6 +348,13 @@
       }
       F.invalidateHits();
     },
+    followBoard: function () {
+      const object = this.board.object3D;
+      boardPosition(this.head, this.local);
+      if (object.parent) object.parent.worldToLocal(this.local);
+      object.position.copy(this.local);
+      object.lookAt(this.head);
+    },
     tick: function (time, delta) {
       if (!this.el.is("vr-mode")) return;
       if (!F.app || !F.app.activeRoom || F.app.pendingSpawn) return;
@@ -378,15 +392,14 @@
           (this.phase !== "training" || this.step < 3)) menu.hide();
       const laser = document.getElementById(F.HandMenu.laserHand() + "Hand");
       const tools = laser && laser.components["fkc-controller"];
+      if (this.phase !== "question") this.followBoard();
       this.updateCursor(tools && tools.source && tools.line.visible ? tools.hit : null);
       if (this.phase === "mirror") {
-        this.board.object3D.lookAt(this.head);
         const p = this.mirror.board.object3D.getWorldPosition(this.modelWorld);
         this.mirror.tick(tools?.source && tools.line.visible ? tools.hit : null, !!tools?.states.trigger,
           Math.hypot(this.head.x-p.x,this.head.z-p.z)<1.85, F.HandMenu.opened, this.el.lastSelectedModel === this.mirror.root,
           Math.min(delta || 0,100)/1000);
         if(this.mirrorProgress!==this.mirror.step){
-          if(this.mirrorProgress===0)this.board.object3D.position.set(1.2,1.65,-3.1);
           this.mirrorProgress=this.mirror.step;this.render();
         }
         return;
@@ -398,19 +411,16 @@
         if (crossed(this.previous, this.local)) this.close();
         this.previous = this.local.clone();
       } else {
-        // Der Weltpunkt bleibt rechts vom Modell, auch beim Blick zur Tafel.
-        this.board.object3D.lookAt(this.head);
         if (this.phase === "bragg") {
           const {state, el} = this.animation;
           F.Bragg.advance(state, Math.min(delta || 0, 100) / 1000);
-          this.animation.update(this.head, this.animationStep===5);
+          this.animation.update(this.head, this.animationStep===5, time);
           const p = el.object3D.getWorldPosition(this.modelWorld);
           const next = F.Bragg.progress(this.animationStep, Math.hypot(this.head.x - p.x, this.head.z - p.z) < 1.8,
             this.selectedAnimation === el, F.HandMenu.opened && menu?.model === el, state, this.distanceInfoOpened);
           if (next !== this.animationStep) {
             if(this.animationStep===7 && next===8) F.Bragg.command(state,"sweep");
             this.animationStep = next;
-            if (next === 1) this.board.object3D.position.set(p.x + 1.85, this.head.y, p.z - 0.25);
             this.render();
           }
           return;

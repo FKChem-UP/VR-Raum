@@ -13,6 +13,10 @@ assert.equal(F.Tutorial.crossed({x: 0, y: 0, z: 1}, {x: 0, y: 0, z: -1}), true);
 assert.equal(F.Tutorial.crossed({x: 2, y: 0, z: 1}, {x: 2, y: 0, z: -1}), false);
 assert.equal(F.Tutorial.crossed({x: 0, y: 2, z: 1}, {x: 0, y: 2, z: -1}), false);
 assert.equal(F.Tutorial.crossed({x: 0, y: 0, z: -1}, {x: 0, y: 0, z: 1}), false);
+const coords = {set(...values) { return values; }};
+const before = {x:0,y:1.6,z:6.5}, after = {x:2,y:1.6,z:4};
+const offset = head => F.Tutorial.boardPosition(head,coords).map((v,i)=>v-[head.x,head.y,head.z][i]);
+offset(before).forEach((value,i)=>assert.ok(Math.abs(value-offset(after)[i])<1e-10));
 let blocks = 0;
 F.Menu = {blockDrawing() { blocks++; }};
 F.invalidateHits = () => {};
@@ -175,6 +179,7 @@ const drawn = [];
 const boardContext = {fillRect() {}, fillText(text) { drawn.push(text); }};
 const taskBoard = {phase: "training", canvas: {getContext: () => boardContext}, texture: {}};
 for (const [step, expected] of [
+  [0, "Geh zum Molekül (Co-Komplex)"],
   [4, "Modellmenü → Ansicht → Co-Koordinationsansicht"],
   [5, "Messen → Distanz"], [6, "Messen → Winkel"],
   [7, "Ansicht → Co-Komplex"], [8, "H-Atome"],

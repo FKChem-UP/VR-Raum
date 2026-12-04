@@ -5,6 +5,7 @@
   const WIDTH = 768;
   const HEIGHT = 900;
   const textInk = "#191919";
+  const cueFills = ["#fff2ad", "#ffefa4", "#ffec9b", "#ffe891", "#ffe481", "#ffe070", "#ffdc61", "#ffd54d", "#ffce38"];
   const inkPalette = [["#ffcc33","Gelb"],["#ee5151","Rot"],["#507dff","Blau"],["#45d77e","Grün"],
     ["#ffffff","Weiß"],["#000000","Schwarz"],["#9950ca","Lila"],["#ff922b","Orange"]];
 
@@ -370,9 +371,9 @@
         ctx.strokeStyle = "#a66a00";
         ctx.lineWidth = 8;
         ctx.strokeRect(x + 5, y + 5, width - 10, height - 10);
-        ctx.strokeStyle = "#ffdf38";
-        ctx.globalAlpha = 0.45 + pulse * 0.06875;
-        ctx.lineWidth = 5;
+        ctx.strokeStyle = "#fff3a3";
+        ctx.globalAlpha = 0.38 + pulse * 0.075;
+        ctx.lineWidth = 3 + pulse * 0.65;
         ctx.strokeRect(x + 5, y + 5, width - 10, height - 10);
         ctx.globalAlpha = 1;
       };
@@ -385,7 +386,7 @@
         const shift = pressed ? 4 : 0;
         ctx.fillStyle = "#8c9b92";
         ctx.fillRect(b.x, b.y + 4, b.w, b.h);
-        ctx.fillStyle = pressed ? "#f3bcbc" : hovered ? "#fff0b8" : animation ? (selected?"#e8918b":"#f2ccca") : selected ? (painting ? "#ffd665" : "#b9dcc4") : (painting ? "#ffedac" : "#d5e2d9");
+        ctx.fillStyle = cue && cueId === cue ? cueFills[pulse] : pressed ? "#f3bcbc" : hovered ? "#fff0b8" : animation ? (selected?"#e8918b":"#f2ccca") : selected ? (painting ? "#ffd665" : "#b9dcc4") : (painting ? "#ffedac" : "#d5e2d9");
         ctx.fillRect(b.x, b.y + shift, b.w, b.h);
         ctx.strokeStyle = hovered ? "#b57c00" : "#82988a";
         ctx.lineWidth = hovered ? 4 : 2;
@@ -412,7 +413,7 @@
           const shift = pressed ? 9 : selected ? 5 : 0;
           ctx.fillStyle = "#8c9b92";
           ctx.fillRect(x, y + 5, w, height + 5);
-          ctx.fillStyle = entry.swatch ? entry.color : cue && entry.cueId === cue ? "#ffe571" : pressed ? "#e99d9d" : selected ? (animation?"#e8918b":painting?"#edd8a1":"#f3bcbc") : hovered ? "#fff0b8" : animation ? "#f2ccca" : painting ? "#eee7d7" : "#d5e2d9";
+          ctx.fillStyle = entry.swatch ? entry.color : cue && entry.cueId === cue ? cueFills[pulse] : pressed ? "#e99d9d" : selected ? (animation?"#e8918b":painting?"#edd8a1":"#f3bcbc") : hovered ? "#fff0b8" : animation ? "#f2ccca" : painting ? "#eee7d7" : "#d5e2d9";
           ctx.fillRect(x, y + shift, w, height);
           ctx.strokeStyle = hovered ? "#b57c00" : selected ? "#a34444" : "#82988a";
           ctx.lineWidth = hovered ? 4 : selected ? 3 : 2;
@@ -478,7 +479,11 @@
           ctx.fillStyle = entry.swatch ? F.HandMenu.legendInk(entry.color) : textInk;
           ctx.font = "23px Arial";
           ctx.textAlign = "center";
-          if(entry.heading) ctx.fillText(entry.heading,x+w/2,y+shift+29,w-12);
+          if(entry.heading) {
+            if(entry.heading==="Ansicht"||entry.heading==="Style")ctx.font="bold 23px Arial";
+            ctx.fillText(entry.heading,x+w/2,y+shift+29,w-12);
+            ctx.font="23px Arial";
+          }
           const labelY = entry.swatch || entry.kind === "plain" && !entry.heading ? height/2+8 : compactRow ? 63 : 73;
           const words = entry.label.split(" ");
           const detail = this.page === "demo" && entry.label.endsWith("(pausiert)");

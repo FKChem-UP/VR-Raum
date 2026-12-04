@@ -85,6 +85,8 @@
     "Wähle Bragg-Stellung und 0,5×. Die Wellenlänge bleibt gleich.", "Bei Bragg und 0,5×: Öffne das i neben d = 2,00 Å.",
     "Wähle Vergleich: Berg trifft jetzt Tal.", "Mo Kα wählen, Winkellauf starten. Warte auf den Halt ab Ordnung 2.", "Drücke Pause. Der Phasenvergleich bleibt stehen."];
   const cues = {3: "play", 4: "slow", 6: "compare", 7: "sweep", 8: "play"};
+  const infoScale = (time, target, selected) => selected ? 1.2 : target ?
+    1.10 + 0.22 * (1 + Math.cos(time * 2 * Math.PI / 1600)) / 2 : 1;
   const slowBragg = s => s.running && s.speed === 0.5 && geometry(s.angle, s.source).matched;
   function progress(step, near, selected, menu, s, infoOpened = false) {
     return [near, selected, menu, s.running && s.time >= 4, slowBragg(s), infoOpened,
@@ -253,11 +255,11 @@
     const format = (value, digits) => value.toFixed(digits).replace(".", ",");
     let equationKey = "";
     const ctx = canvas.getContext("2d"); let previous = "", lastFrame = "";
-    function update(head, distanceTask) {
+    function update(head, distanceTask, time = 0) {
       if (head && info.mesh.visible) info.mesh.lookAt(head);
       for(const marker of badges){const id=marker.userData.braggInfo;
         marker.material=badgeMaterials[id===openInfo?"selected":distanceTask && id==="distance"?"cue":"normal"];
-        marker.scale.setScalar(id===openInfo?1.2:distanceTask && id==="distance"?1.12:1);
+        marker.scale.setScalar(infoScale(time, distanceTask && id==="distance", id===openInfo));
       }
       const sweepPaused = state.sweepHold > 0;
       const settings = `${state.source}:${state.angle}:${sweepPaused}`;
@@ -339,5 +341,5 @@
     update();
     return {el, state, update, toggleInfo, dispose() { el.remove(); resources.forEach(resource => resource.dispose()); }};
   }
-  F.Bragg = {station, geometry, lowerPath, waveComparison, wavePoint, initial, advance, command, tasks, hints, cues, progress, angleFor};
+  F.Bragg = {station, geometry, lowerPath, waveComparison, wavePoint, initial, advance, command, tasks, hints, cues, progress, angleFor, infoScale};
 })(window.FKCVR);

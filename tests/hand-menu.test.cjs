@@ -84,8 +84,8 @@ const drawnRectangles = [];
 for (const method of ["fillRect", "fillText", "strokeRect", "beginPath", "moveTo", "lineTo", "stroke", "arc", "fill"]) {
   ctx[method] = function () {};
 }
-ctx.fillText = function (text, x, y) { drawnTexts.push({text, x, y, ink: this.fillStyle}); };
-ctx.fillRect = function (x, y, w, h) { drawnRectangles.push({x, y, w, h}); };
+ctx.fillText = function (text, x, y) { drawnTexts.push({text, x, y, ink: this.fillStyle,font:this.font}); };
+ctx.fillRect = function (x, y, w, h) { drawnRectangles.push({x, y, w, h,ink:this.fillStyle}); };
 let mode = "distance";
 let enabled = false;
 F.Measure = {
@@ -105,6 +105,13 @@ const model = {
 const menu = Object.assign({ctx, model, offset: 0, texture: {},
   el: {components: {"fkc-measurements": {reset() {}}}}}, components["fkc-hand-menu"]);
 const structure = {mode: "molecule", atoms: new Array(60), spaceGroup: {name: "Pa-3"}};
+menu.render(structure);
+for (const heading of ["Ansicht","Style"]) assert.match(drawnTexts.find(e=>e.text===heading).font,/^bold /);
+assert.doesNotMatch(drawnTexts.find(e=>e.text==="Kugel–Stab").font,/bold/);
+for (const [pulse,color] of [[0,"#fff2ad"],[8,"#ffce38"]]) {
+  drawnRectangles.length=0;menu.render(structure,"hide-hydrogen",pulse);
+  assert.ok(drawnRectangles.some(r=>r.ink===color));
+}
 menu.render(structure);
 const inkOf = title => drawnTexts.findLast(entry => entry.text === title)?.ink;
 assert.equal(inkOf("Modellmenü"),"#203f30");

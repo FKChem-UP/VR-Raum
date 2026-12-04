@@ -9,6 +9,9 @@ for (const file of ["bragg-tutorial", "tutorial"]) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js", file + ".js"), "utf8"), context);
 }
 const B = F.Bragg, s = B.initial();
+assert.ok(B.infoScale(0,true,false) > B.infoScale(800,true,false));
+assert.equal(B.infoScale(800,false,false),1);
+assert.equal(B.infoScale(0,true,true),B.infoScale(800,true,true));
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-10);
 const g = B.geometry(B.angleFor(1)), other = B.geometry(B.angleFor(1.5));
 assert.ok(g.matched && !other.matched);
