@@ -196,6 +196,8 @@
     });
   }
 
+  function welcomeMaterial(el,role){el.dataset.fkcWelcomeMaterial=role;return el;}
+
   function image(draw, width, height) {
     const canvas = document.createElement("canvas");
     canvas.width = width || 1024;
@@ -545,25 +547,25 @@
     const w = c.posterWidth;
     const h = c.posterHeight;
 
-    gold(
+    return [gold(
       parent, 0, -(h / 2 + offset), z,
       w + 2 * offset + thickness, thickness, depth, color
-    );
+    ),
 
     gold(
       parent, 0, h / 2 + offset, z,
       w + 2 * offset + thickness, thickness, depth, color
-    );
+    ),
 
     gold(
       parent, -(w / 2 + offset), 0, z,
       thickness, h + 2 * offset, depth, color
-    );
+    ),
 
     gold(
       parent, w / 2 + offset, 0, z,
       thickness, h + 2 * offset, depth, color
-    );
+    )];
   }
 
   function framedPanel(
@@ -578,13 +580,15 @@
       posterHeight: height
     };
 
-    frameLayer(
+    const inner = frameLayer(
       group, c, 0.045, 0.055, 0.08, 0.055, colors.gold
     );
 
-    frameLayer(
+    const outer = frameLayer(
       group, c, 0.105, 0.035, 0.06, 0.04, colors.goldLight
     );
+    inner.forEach(el=>welcomeMaterial(el,"porcelain"));
+    outer.forEach(el=>welcomeMaterial(el,"brass"));
 
     return group;
   }
@@ -992,8 +996,8 @@
     };
   }
 
-  function lighting(parent, museum) {
-    create("a-entity", {
+  function lighting(parent, museum, welcome=false) {
+    const ambient=create("a-entity", {
       light: {
         type: "ambient",
         color: museum ? "#fff7e6" : "#fffaf0",
@@ -1001,7 +1005,7 @@
       }
     }, parent);
 
-    create("a-entity", {
+    const key=create("a-entity", {
       position: "-7 11 4",
       light: {
         type: "directional",
@@ -1010,7 +1014,7 @@
       }
     }, parent);
 
-    create("a-entity", {
+    const fill=create("a-entity", {
       position: "8 10 -6",
       light: {
         type: "directional",
@@ -1018,6 +1022,7 @@
         intensity: museum ? 0.4 : 0.35
       }
     }, parent);
+    if(welcome)for(const el of [ambient,key,fill])el.dataset.fkcWelcomeLight="true";
   }
 
   /*
@@ -1496,10 +1501,10 @@
   ) {
     const group = create("a-entity", {position, rotation}, parent);
 
-    box(
+    welcomeMaterial(box(
       group, 0, c.height / 2, 0,
       length, c.height, 0.30, c.colors.wall
-    );
+    ),"wall");
 
     box(
       group, 0, 0.12, 0.20,
@@ -1511,10 +1516,10 @@
       length - 0.25, 0.028, 0.025, c.colors.gold
     );
 
-    box(
+    welcomeMaterial(box(
       group, 0, 0.70, 0.18,
       length - 0.25, 0.82, 0.055, c.colors.cream
-    );
+    ),"base");
 
     gold(
       group, 0, 1.14, 0.23,
@@ -1571,12 +1576,12 @@
 
       frameLayer(
         frame, fc, 0, 0.022, 0.025, 0.025, c.colors.gold
-      );
+      ).forEach(el=>welcomeMaterial(el,"brass"));
 
       frameLayer(
         frame, fc, 0.055, 0.012, 0.018, 0.019,
         c.colors.goldLight
-      );
+      ).forEach(el=>welcomeMaterial(el,"brass"));
 
       [-1, 1].forEach(sign => {
         create("a-sphere", {
@@ -1795,11 +1800,11 @@
       0.96, 0.035, 0.96, c.colors.goldLight
     );
 
-    box(
+    welcomeMaterial(box(
       group, 0, 0.52, 0,
       0.84, 0.72, 0.84, c.colors.cream,
       {roughness: 0.36}
-    );
+    ),"base");
 
     [0, 90, 180, 270].forEach(angle => {
       const side = create("a-entity", {
@@ -1832,11 +1837,11 @@
       0.94, 0.045, 0.94, c.colors.gold
     );
 
-    box(
+    welcomeMaterial(box(
       group, 0, 0.94, 0,
       1.0, 0.045, 1.0, "#fffdf8",
       {roughness: 0.3}
-    );
+    ),"porcelain");
 
     /*
      * Die Tafel bleibt innerhalb des goldenen Podestrahmens.
@@ -2052,7 +2057,7 @@
     ceilingPendant(parent, c, -3);
     ceilingPendant(parent, c, 3);
 
-    lighting(parent, false);
+    lighting(parent, false, true);
 
     const placements = welcomePlacements(c);
 

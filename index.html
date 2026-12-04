@@ -12,8 +12,8 @@
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
 
     <script defer src="./js/vr-controls.js?v=12"></script>
-  <script defer src="./js/room-builder.js?v=15"></script>
-  <script defer src="./js/display-settings.js?v=1"></script>
+  <script defer src="./js/room-builder.js?v=16"></script>
+  <script defer src="./js/display-settings.js?v=2"></script>
 
 
   <script defer src="./js/welcome-floor.js?v=2"></script>
@@ -31,7 +31,7 @@
    <script src="./js/drawing.js?v=10" defer></script>
 
   <script defer src="./js/room-music.js?v=2"></script>
-  <script defer src="./js/vr-tools.js?v=30"></script>
+  <script defer src="./js/vr-tools.js?v=31"></script>
   <script defer src="./js/atom-labels.js?v=14"></script>
   <script defer src="./js/measurements.js?v=14"></script>
   <script defer src="./js/room-entry.js?v=2"></script>
@@ -57,7 +57,7 @@
   <script defer src="./js/welcome-demo.js"></script>
 
   <!-- Browserwerkzeuge und VR-Start; keine auswählbaren Raumthemes. -->
-  <script defer src="./js/browser-xr.js?v=10"></script>
+  <script defer src="./js/browser-xr.js?v=11"></script>
 
 
 
@@ -164,6 +164,12 @@
                   aria-label="Modell nach oben kippen">↑ Kippen</button>
           <button id="model-tilt-down" type="button"
                   aria-label="Modell nach unten kippen">↓ Kippen</button>
+        </div>
+
+        <p class="control-label">Höhe · je 15 cm</p>
+        <div class="buttons">
+          <button id="model-raise" type="button">↑ Anheben</button>
+          <button id="model-lower" type="button">↓ Absenken</button>
         </div>
 
         <label class="control-label" for="model-scale">

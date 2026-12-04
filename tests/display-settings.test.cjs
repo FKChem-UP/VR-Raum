@@ -8,6 +8,7 @@ const src = fs.readFileSync(path.join(__dirname,"../js/display-settings.js"),"ut
 class Color {
   constructor(value) { this.value=value; }
   clone() {return new Color(this.value);}
+  set(value) {this.value=value;return this;}
   copy(other) {this.value=other.value;return this;}
   multiplyScalar(factor) {this.value*=factor;return this;}
 }
@@ -21,8 +22,8 @@ const demo={detectorGuides:{material:{}},spots:[ref]};
 const root={querySelectorAll(selector){return selector===".model-visual"?visuals:shells;},
   querySelector(){return {components:{"fkc-xray-demo":demo}};}};
 let stored='{"room":85,"model":999,"aids":true}';
-function load(){
-  const F={};
+function load(app){
+  const F={app};
   vm.runInNewContext(src,{window:{FKCVR:F}, AFRAME:{registerComponent(){}},
     localStorage:{getItem:()=>stored,setItem:(_,v)=>{stored=v;}},document:{getElementById:()=>root}});
   return F.Display;
@@ -45,3 +46,18 @@ assert.equal(ref.scale.value,.2);assert.equal(display.aids,false);
 assert.deepEqual({...load().profile},{room:85,model:115,aids:true});
 display.toggleOriginal();assert.equal(shared.color.value,.425);
 display.reset();assert.equal(shared.color.value,.5);assert.equal(model.color.value,.4);
+const porcelain={color:new Color(.9),metalness:.55,roughness:.36};
+const surface={...el(porcelain),dataset:{fkcWelcomeMaterial:"porcelain"}};
+const light={color:new Color("warm")};
+const gallery={querySelectorAll:s=>s.includes("light")?[{getObject3D:()=>light}]:s.includes("finish")?[surface]:[],querySelector:()=>null};
+const app={currentId:"welcome"}, comparison=load(app);
+// The virtual material stub retains hex colors and scales numerical values only.
+Color.prototype.multiplyScalar=function(f){if(typeof this.value==="number")this.value*=f;return this;};
+comparison.cycleWelcomeLook();comparison.apply(gallery);
+assert.ok(Math.abs(porcelain.color.value-.63)<1e-10);
+comparison.cycleWelcomeLook();comparison.apply(gallery);
+assert.equal(porcelain.color.value,"#f8fafb");assert.equal(porcelain.metalness,0);assert.equal(light.color.value,"#fffefd");
+comparison.toggleOriginal();comparison.apply(gallery);
+assert.equal(porcelain.color.value,.9);assert.equal(porcelain.metalness,.55);assert.equal(light.color.value,"warm");
+comparison.toggleOriginal();app.currentId="vorlesung-5";comparison.apply(gallery);
+assert.equal(porcelain.color.value,.9);

@@ -614,6 +614,17 @@
     if (body) scaleModel(body.scale.x * factor);
   }
 
+  function shiftModelHeight(delta) {
+    if (immersive() || scene.components?.["fkc-multiplayer"]?.spectating) return;
+    const root=selectedModel();
+    if(!modelBody(root))return;
+    F.releaseModel(root);
+    const position=root.object3D.position;
+    position.y=Math.max(.15,Math.min(5,position.y+delta));
+    root.object3D.updateWorldMatrix(true,true);
+    F.invalidateHits?.();
+  }
+
   function bindButton(id, action) {
     const button = document.getElementById(id);
     if (button) button.addEventListener("click", action);
@@ -635,6 +646,9 @@
     bindButton("model-tilt-down", () => {
       rotateModel(new T.Vector3(1, 0, 0), 15);
     });
+
+    bindButton("model-raise",()=>shiftModelHeight(.15));
+    bindButton("model-lower",()=>shiftModelHeight(-.15));
 
     bindButton("model-smaller", () => multiplyScale(1 / 1.15));
     bindButton("model-larger", () => multiplyScale(1.15));
