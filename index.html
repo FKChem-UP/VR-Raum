@@ -6,7 +6,7 @@
 
   <title>FKC-VR – Virtuelle Festkörperchemie</title>
 
-  <link rel="stylesheet" href="./styles.css?v=2">
+  <link rel="stylesheet" href="./styles.css?v=3">
   <script defer src="./js/room-entry-gate.js?v=1"></script>
 
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
@@ -62,7 +62,8 @@
 
   <script defer src="./js/shared-annotations.js?v=3"></script>
   <script defer src="./js/shared-ink.js?v=1"></script>
-  <script defer src="./js/multiplayer.js?v=15"></script>
+  <script defer src="./js/multiplayer.js?v=16"></script>
+  <script defer src="./js/spectator.js?v=1"></script>
   <script defer src="./js/app.js?v=24"></script>
 </head>
 
@@ -123,7 +124,7 @@
 
     <section id="multiplayer-panel" class="tool-section" aria-labelledby="multiplayer-title">
       <h2 id="multiplayer-title">Gemeinsam im Multiplayer</h2>
-      <p>Für eine gemeinsame Sitzung: erst hier mit dem Zugangscode beitreten, dann oben VR starten. Andere im selben Raum sehen deinen Avatar, deinen Laser an Modellen und Röntgen-Lehrtafeln sowie deine Zeichnungen.</p>
+      <p>Für eine gemeinsame Sitzung: erst hier mit dem Zugangscode beitreten, dann oben VR starten. Andere sehen deinen Avatar, Laser und Zeichnungen im selben Raum. PC-Zuschauer mit Zugangscode können deiner Blickrichtung folgen.</p>
       <label for="multiplayer-url">HTTPS-Adresse des Multiplayer-Servers</label>
       <input id="multiplayer-url" type="url" autocomplete="off">
       <label for="multiplayer-code">Multiplayer-Zugangscode</label>
@@ -162,6 +163,8 @@
       <p id="multiplayer-availability" role="status">Avatar wählen und mit dem Zugangscode beitreten.</p>
       <button id="multiplayer-toggle" type="button" class="primary-button">Gemeinsam beitreten</button>
       <p id="multiplayer-status" role="status">Einzelmodus</p>
+      <button id="spectator-toggle" type="button">Person verfolgen (PC)</button>
+      <p id="spectator-start-status" role="status"></p>
     </section>
 
     <section id="desktop-model-tools" class="tool-section">
@@ -349,6 +352,15 @@
     <span>VR starten</span>
   </button>
 
+  <aside id="spectator-toolbar" aria-label="Zuschaueransicht" hidden>
+    <label for="spectator-person">Person verfolgen</label>
+    <select id="spectator-person"><option value="">Person auswählen …</option></select>
+    <button id="spectator-fullscreen" type="button">Vollbild</button>
+    <button id="spectator-exit" type="button">Beenden</button>
+    <span id="spectator-status" role="status"></span>
+    <small id="spectator-help" hidden>Nachgebildete Sicht · kein Videostream</small>
+  </aside>
+
   <a-scene
 
     id="scene"
@@ -366,6 +378,7 @@
     fkc-room-entry
     fkc-tutorial
     fkc-multiplayer
+    fkc-spectator
   >
     <a-entity id="room-root"></a-entity>
 

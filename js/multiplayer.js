@@ -212,7 +212,7 @@
     },
 
     sharesModel(root) {
-      return !!(this.endpoint && this.self && this.el.is("vr-mode") && !F.Tutorial?.active &&
+      return !!((this.spectating || this.endpoint && this.self && this.el.is("vr-mode")) && !F.Tutorial?.active &&
         F.app?.currentId !== F.StructureRoom?.config.id &&
         root.id.startsWith(F.app?.currentId + "-model-"));
     },
@@ -248,7 +248,7 @@
 
     displayAnnotations() {
       if (!this.remoteAnnotations?.length && !this.annotationsShown) return;
-      const entries = this.endpoint && !F.Tutorial?.active && this.room === F.app?.currentId
+      const entries = (this.endpoint || this.spectating) && !F.Tutorial?.active && this.room === F.app?.currentId
         ? F.SharedAnnotations.resolve(this.remoteAnnotations || [], this.room, id => document.getElementById(id)) : new Map();
       const labels = this.el.components?.["fkc-atom-labels"];
       const measurements = this.el.components?.["fkc-measurements"];
@@ -369,7 +369,7 @@
       this.availability.textContent = this.status.textContent;
     },
 
-    showPeers(peers) {
+    showPeers(peers, followed = null) {
       const visible = new Set();
       for (const peer of peers) {
         visible.add(peer.id);
@@ -408,6 +408,8 @@
           object.quaternion.set(value[3], value[4], value[5], value[6]);
         }
         avatar.body.position.copy(avatar.head.position);
+        avatar.head.visible = peer.id !== followed;
+        avatar.body.visible = peer.id !== followed;
         this.position.set(0, 0, -1).applyQuaternion(avatar.head.quaternion);
         if (Math.hypot(this.position.x, this.position.z) > 0.01) {
           avatar.body.rotation.y = Math.atan2(-this.position.x, -this.position.z);

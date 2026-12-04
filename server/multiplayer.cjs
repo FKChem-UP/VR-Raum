@@ -30,10 +30,12 @@ function createServer(origin, accessCode) {
   const ray = value => Array.isArray(value) && value.length === 6 &&
     value.every(n => Number.isFinite(n) && Math.abs(n) <= 100) &&
     Math.hypot(value[3] - value[0], value[4] - value[1], value[5] - value[2]) <= 25.01;
+  const publicPeer = ({id, head, left, right, hands, profile, pointing, annotations, ink}) =>
+    ({id, head, left, right, hands, profile, pointing, annotations, ink});
 
   return http.createServer({requestTimeout: 5000, headersTimeout: 5000, maxHeaderSize: 8192}, async (req, res) => {
     if (req.url === "/health" && req.method === "GET") return reply(res, 200, {ok: true});
-    if (!["/access", "/presence", "/availability"].includes(req.url) || req.headers.origin !== origin) return reply(res, 403, {error: "Nicht zugelassen"});
+    if (!["/access", "/presence", "/availability", "/spectate"].includes(req.url) || req.headers.origin !== origin) return reply(res, 403, {error: "Nicht zugelassen"});
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     if (req.method === "OPTIONS") {
@@ -70,6 +72,14 @@ function createServer(origin, accessCode) {
         return reply(res, 200, {accessToken});
       }
       if (!sessions.has(data.accessToken)) return reply(res, 401, {error: "Multiplayer-Zugang fehlt oder ist abgelaufen"});
+      if (req.url === "/spectate") {
+        // Read-only: no peer/slot is created, and presence commands are ignored.
+        const players = [...peers.values()];
+        const roster = players.map(({id,room,profile}) => ({id,room,name:profile.name}));
+        const room = players.find(peer => peer.id === data.follow)?.room ?? null;
+        const nearby = room ? players.filter(peer => peer.room === room).map(publicPeer) : [];
+        return reply(res, 200, {roster, room, peers:nearby, models:updateModels(room,null,null,peers)});
+      }
       const free = (room, exclude) => available([...peers].filter(([key, peer]) =>
         key !== exclude && peer.room === room).map(([, peer]) => peer.profile));
       if (req.url === "/availability") {
@@ -113,8 +123,7 @@ function createServer(origin, accessCode) {
         head: data.head, left: data.left, right: data.right, hands: data.hands === true, profile, pointing: data.pointing ?? null,
         annotations: annotations(data.annotations, data.room), ink: ink(data.ink,data.room)});
       const nearby = [...peers].filter(([key, peer]) => key !== token && peer.room === data.room)
-        .map(([, {id, head, left, right, hands, profile, pointing, annotations, ink}]) =>
-          ({id, head, left, right, hands, profile, pointing, annotations, ink}));
+        .map(([, peer]) => publicPeer(peer));
       const models = updateModels(data.room, self, data.modelCommand, peers, data.variantCommand);
       reply(res, 200, {token, self, profile, peers: nearby, models});
     } catch {

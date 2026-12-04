@@ -22,6 +22,7 @@ function sharedModels() {
       for (const model of models.values()) if (active.get(model.owner) !== key) model.owner = null;
     }
     if (!room) return [];
+    if (id === null) return [...(rooms.get(room)?.values() || [])];
     if (!rooms.has(room)) rooms.set(room, new Map());
     const models = rooms.get(room);
     const name = command?.model;

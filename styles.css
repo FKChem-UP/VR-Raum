@@ -12,6 +12,16 @@ body {
   display: none !important;
 }
 
+.fkc-spectating #panel, .fkc-spectating #quick-vr { display:none !important; }
+.fkc-spectating a-scene { pointer-events:none; }
+#spectator-toolbar {
+  position:fixed; z-index:10100; top:12px; left:12px; right:12px;
+  display:flex; gap:.6rem; flex-wrap:wrap; align-items:center;
+  width:fit-content; max-width:calc(100% - 24px); box-sizing:border-box;
+  background:#14283c; color:#f2f7ff; border-radius:8px; padding:.6rem .8rem;
+}
+#spectator-toolbar button, #spectator-toolbar select { font-size:1rem; padding:.35rem; }
+
 .fkc-entry-locked body > :not(#room-access) { visibility: hidden; }
 
 #room-access {
