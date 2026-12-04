@@ -447,11 +447,11 @@
       }
     },
 
-    viewerPanel(object, canvas, time, strokes=[]) {
+    viewerPanel(object, canvas, time, strokes=[], revision=null) {
       if(!object?.visible||!canvas)return null;
       this.panelSnapshots ||= new WeakMap();
       let cache=this.panelSnapshots.get(canvas);
-      if(!cache||time>=cache.next){
+      if(!cache||(revision===null?time>=cache.next:revision!==cache.revision)){
         const thumb=this.panelThumb ||= document.createElement("canvas");
         let image;
         for(const width of [420,328,260,196]){
@@ -468,7 +468,7 @@
           image=thumb.toDataURL("image/jpeg",.52);
           if(image.length<=7600)break;
         }
-        cache={image:image.length<=7600?image:null,next:time+400};this.panelSnapshots.set(canvas,cache);
+        cache={image:image.length<=7600?image:null,next:time+400,revision};this.panelSnapshots.set(canvas,cache);
       }
       return cache.image ? {pose:pack(object.getWorldPosition(this.position),object.getWorldQuaternion(this.quaternion)),
         image:cache.image,scale:object.scale.x} : null;
@@ -480,7 +480,8 @@
       const root=t.phase==="mirror"?t.mirror?.root:t.target;
       const body=root?.querySelector(".manip-body")?.object3D;
       const b=t.animation?.state;
-      return {phase:t.phase,board:this.viewerPanel(t.board.object3D,t.canvas,time),
+      return {phase:t.phase,board:this.viewerPanel(t.board.object3D,t.canvas,time,[],t.spectatorText || null),
+        text:t.board.object3D.visible?t.spectatorText:null,
         drawing:this.viewerPanel(t.mirror?.board.object3D,t.mirror?.canvas,time,t.mirror?.spectatorStrokes?.()),
         model:body?pack(body.getWorldPosition(this.position),body.getWorldQuaternion(this.quaternion)):null,
         scale:body?.scale.x,variant:root?.fkcVariantId,hideH:root?.fkcHideHydrogen,

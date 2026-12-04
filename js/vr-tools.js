@@ -1456,6 +1456,8 @@
         button(`Hilfen: ${p.aids?"deutlich":"normal"} – wechseln`,change(()=>display.set("aids",!p.aids)));
         button(display.original?"Original aktiv · Testprofil zeigen":"Testprofil aktiv · Original zeigen",change(()=>display.toggleOriginal()),"#d2e9ec",display.original);
         button("Testwerte zurücksetzen",change(()=>display.reset()));
+        if(F.RoomMusic)button(`Musik im Begrüßungsraum: ${F.RoomMusic.label} – wechseln`,
+          change(()=>F.RoomMusic.cycle()));
         back("home");
         text(`Testwerte: Raum ${p.room} % · Modelle ${p.model} % · Hilfen ${p.aids?"deutlich":"normal"}. Nur in diesem Browser gespeichert.`);
       }

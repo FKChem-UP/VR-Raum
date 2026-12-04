@@ -6,7 +6,7 @@
 
   <title>FKC-VR – Virtuelle Festkörperchemie</title>
 
-  <link rel="stylesheet" href="./styles.css?v=3">
+  <link rel="stylesheet" href="./styles.css?v=4">
   <script defer src="./js/room-entry-gate.js?v=1"></script>
 
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
@@ -30,7 +30,8 @@
 
    <script src="./js/drawing.js?v=9" defer></script>
 
-  <script defer src="./js/vr-tools.js?v=25"></script>
+  <script defer src="./js/room-music.js?v=1"></script>
+  <script defer src="./js/vr-tools.js?v=26"></script>
   <script defer src="./js/atom-labels.js?v=14"></script>
   <script defer src="./js/measurements.js?v=14"></script>
   <script defer src="./js/room-entry.js?v=2"></script>
@@ -42,7 +43,7 @@
   <script defer src="./js/pico-controller-model.js?v=7"></script>
   <script defer src="./js/bragg-tutorial.js?v=14"></script>
   <script defer src="./js/mirror-tutorial.js?v=14"></script>
-  <script defer src="./js/tutorial.js?v=28"></script>
+  <script defer src="./js/tutorial.js?v=29"></script>
 
 
 
@@ -63,9 +64,9 @@
 
   <script defer src="./js/shared-annotations.js?v=3"></script>
   <script defer src="./js/shared-ink.js?v=1"></script>
-  <script defer src="./js/multiplayer.js?v=17"></script>
+  <script defer src="./js/multiplayer.js?v=18"></script>
   <script defer src="./js/spectator-tutorial.js?v=1"></script>
-  <script defer src="./js/spectator.js?v=2"></script>
+  <script defer src="./js/spectator.js?v=3"></script>
   <script defer src="./js/app.js?v=24"></script>
 </head>
 
@@ -358,9 +359,14 @@
     <label for="spectator-person">Person verfolgen</label>
     <select id="spectator-person"><option value="">Person auswählen …</option></select>
     <button id="spectator-fullscreen" type="button">Vollbild</button>
+    <button id="spectator-view" type="button">Ansicht: Übersicht</button>
     <button id="spectator-exit" type="button">Beenden</button>
     <span id="spectator-status" role="status"></span>
     <small id="spectator-help" hidden>Nachgebildete Sicht · kein Videostream</small>
+  </aside>
+  <aside id="spectator-tutorial-readout" aria-label="Aktuelle Tutorialaufgabe" hidden>
+    <strong id="spectator-tutorial-title"></strong>
+    <div id="spectator-tutorial-text"></div>
   </aside>
 
   <a-scene
@@ -375,6 +381,7 @@
     fkc-browser-xr
     fkc-atom-labels
     fkc-display-settings
+    fkc-room-music
     fkc-structure-analysis
     fkc-measurements
     fkc-hand-menu

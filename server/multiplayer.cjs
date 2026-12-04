@@ -39,7 +39,10 @@ function createServer(origin, accessCode) {
   function tutorial(value) {
     if (!value || !phases.includes(value.phase)) return null;
     const b=value.bragg;
+    const text=value.text;
     return {phase:value.phase, board:panel(value.board), drawing:panel(value.drawing),
+      text:typeof text?.title==="string"&&typeof text.summary==="string" ?
+        {title:text.title.slice(0,100),summary:text.summary.slice(0,480)} : null,
       model:pose(value.model)?value.model:null, scale:Number.isFinite(value.scale)?Math.min(5,Math.max(.05,value.scale)):1,
       variant:value.variant==="tutorial-coordination"?value.variant:"tutorial-complex", hideH:value.hideH===true,
       bragg:b && ["cu","mo"].includes(b.source) && Number.isFinite(b.angle) && b.angle>=10 && b.angle<=105 &&

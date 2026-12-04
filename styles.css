@@ -21,6 +21,13 @@ body {
   background:#14283c; color:#f2f7ff; border-radius:8px; padding:.6rem .8rem;
 }
 #spectator-toolbar button, #spectator-toolbar select { font-size:1rem; padding:.35rem; }
+#spectator-tutorial-readout {
+  position:fixed; z-index:10090; bottom:16px; left:50%; transform:translateX(-50%);
+  width:min(52rem,calc(100% - 32px)); box-sizing:border-box;
+  background:#14283c; color:#f2f7ff; border-radius:8px; padding:.7rem 1rem;
+  font-size:clamp(1rem,2.25vw,1.55rem); line-height:1.25; pointer-events:none;
+}
+#spectator-tutorial-title { display:block; margin-bottom:.25rem; color:#ffe699; }
 
 .fkc-entry-locked body > :not(#room-access) { visibility: hidden; }
 

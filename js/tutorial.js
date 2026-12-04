@@ -242,8 +242,9 @@
       const total = mirror ? F.MirrorTutorial.tasks.length : animation ? F.Bragg.tasks.length : tasks.length;
       const part = mirror ? 3 : animation ? 2 : 1;
       const done = mirrorDone || animationPractice || structurePractice;
-      ctx.fillText(this.phase === "question" ? "Tutorial?" : done ? `Tutorial · Teil ${part}/3 geschafft` :
-        `Tutorial · Teil ${part}/3 · Aufgabe ${current+1}/${total}`, 50, 100, 924);
+      const title = this.phase === "question" ? "Tutorial?" : done ? `Tutorial · Teil ${part}/3 geschafft` :
+        `Tutorial · Teil ${part}/3 · Aufgabe ${current+1}/${total}`;
+      ctx.fillText(title, 50, 100, 924);
       ctx.font = "36px Arial";
       const lines = this.phase === "question" ? ["Möchtest du die Bedienung kennenlernen?",
         "Mit dem Laser zeigen und mit dem Trigger auswählen.", "Nein oder durch das Schild gehen: überspringen."] :
@@ -252,7 +253,9 @@
         animationPractice ? ["Als Nächstes: Teil 3 · Zeichnen.", "Du kannst weiter üben oder unten Teil 3 starten."] : null;
       const menuPalm = palm(F.HandMenu?.laserHand());
       this.renderedPalm = menuPalm;
+      let summary;
       if(lines){
+        summary=lines.join(" ");
         ctx.fillStyle="#203f30";lines.forEach((line,i)=>ctx.fillText(line,50,180+i*55,924));
       }else{
         const list=mirror ? F.MirrorTutorial.tasks : animation ? F.Bragg.tasks : tasks;
@@ -266,8 +269,11 @@
         });
         ctx.font = "30px Arial"; ctx.fillStyle = "#203f30";
         const hint=(mirror ? F.MirrorTutorial.hints : animation ? F.Bragg.hints : hints)[current];
-        ctx.fillText(current===handStep ? `Grips loslassen und die ${menuPalm} zum Gesicht drehen.` : hint,50,451,924);
+        const instruction=current===handStep ? `Grips loslassen und die ${menuPalm} zum Gesicht drehen.` : hint;
+        ctx.fillText(instruction,50,451,924);
+        summary=`${list[current] || ""} — ${instruction || ""}`;
       }
+      this.spectatorText={title,summary};
       ctx.font="36px Arial";
       this.buttons = this.phase === "question" ? [{x: 80, w: 380, title: "Ja", action: () => this.show("training")},
         {x: 560, w: 380, title: "Nein", action: () => this.close()}] :
