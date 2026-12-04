@@ -15,7 +15,7 @@ class Group {
   add(...objects) { this.children.push(...objects); }
   removeFromParent() { this.removed = true; }
 }
-class Resource { dispose() { this.disposed = true; } }
+class Resource { constructor(...args){this.args=args;} dispose() { this.disposed = true; } }
 class Mesh extends Group {
   constructor(geometry, material) { super(); Object.assign(this, {geometry, material}); }
 }
@@ -87,4 +87,15 @@ for (const form of ["broad", "compact"]) {
 }
 narrow.dispose();
 broad.dispose();
+for(const form of Object.keys(require("../js/avatar-profile.js").animals)){
+  const animal=models.build("animal",{form,style:"none"});
+  const skull=animal.head.children.find(mesh=>mesh.name===`animal-${form}`);
+  const torso=animal.body.children.find(mesh=>mesh.name==="animal-torso");
+  assert.ok(skull&&torso,form);assert.equal(torso.material,skull.material);
+  assert.ok(animal.body.children.length<=6);
+  assert.deepEqual(torso.geometry.args,[1,10,8]);
+  const tail=animal.body.children.find(mesh=>mesh.name==="animal-tail");
+  assert.equal(Boolean(tail),form!=="koala");
+  animal.dispose();assert.equal(torso.geometry.disposed,true);
+}
 console.log("Avatar: stabiles Aussehen, Körperteile, Zeigehände und Freigabe geprüft.");

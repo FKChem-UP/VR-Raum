@@ -55,9 +55,9 @@
     return {group, dispose: p.dispose};
   }
 
-  function animalHead(p,head,form,dark){
-    const fur=p.material(({fox:"#c46b36",rabbit:"#b7a38d",cat:"#d49f52",bear:"#85553a",owl:"#876746",panda:"#ece9e0",
-      mouse:"#b19083",penguin:"#253749",koala:"#8c9ba5"})[form]);
+  const furColors={fox:"#c46b36",rabbit:"#b7a38d",cat:"#d49f52",bear:"#85553a",owl:"#876746",panda:"#ece9e0",
+    mouse:"#b19083",penguin:"#253749",koala:"#8c9ba5"};
+  function animalHead(p,head,form,fur,dark){
     const cream=p.material("#f0e2cb"), inner=p.material("#d39689");
     const skull=p.oval(head,fur,[0,-.025,.032],[.105,.107,.094]);skull.name=`animal-${form}`;
     for(const side of [-1,1]){
@@ -82,6 +82,35 @@
     }
   }
 
+  function animalBody(p,body,form,fur,dark){
+    const cream=p.material("#f0e2cb");
+    const [w,h,d]=({fox:[.145,.202,.103], rabbit:[.137,.200,.106], cat:[.137,.184,.106],
+      bear:[.181,.198,.128], owl:[.147,.169,.117], panda:[.178,.192,.129],
+      mouse:[.119,.155,.097], penguin:[.143,.203,.112], koala:[.161,.183,.124]})[form];
+    // One low-poly oval per body part; no skins, textures or animated tails.
+    const oval=(name,mat,position,scale)=>{
+      const mesh=p.mesh(body,new T.SphereGeometry(1,10,8),mat,position,scale);
+      mesh.name=name;return mesh;
+    };
+    oval("animal-torso",fur,[0,-.34,.065],[w,h,d]);
+    oval("animal-belly",cream,[0,-.34,.065-d*.65],[w*.65,h*.74,d*.40]);
+    const wing=form==="penguin"||form==="owl", limb=form==="panda"?dark:fur;
+    for(const sign of [-1,1]){
+      const paw=oval(wing?"animal-wing":"animal-paw",limb,[sign*w*.92,-.32,.055],
+        [wing?.041:.052,wing?.125:.086,wing?.029:.046]);
+      paw.rotation.z=sign*.27;
+    }
+    const tail=({fox:[.048,.049,.142,-.47],cat:[.020,.020,.139,.61],mouse:[.010,.010,.126,.41],
+      rabbit:[.041,.039,.047,0],bear:[.033,.031,.042,0],owl:[.037,.031,.063,.48],
+      panda:[.036,.032,.044,0],penguin:[.039,.027,.060,.30]})[form];
+    if(tail){
+      const [tx,ty,tz,tilt]=tail;
+      const mesh=oval("animal-tail",form==="rabbit"?cream:fur,[0,-.43,.065+d+tz*.58],[tx,ty,tz]);
+      mesh.rotation.x=tilt;
+      if(form==="fox")oval("animal-tail-tip",cream,[0,-.38,.065+d+tz*1.32],[.031,.033,.048]).rotation.x=tilt;
+    }
+  }
+
   function build(id, profile = {}) {
     const p = parts();
     const random = appearance(id);
@@ -101,8 +130,9 @@
       oval: [0.079, 0.143, 0.095, 0.223, 0.212, 0.030]
     })[profile.form] || [0.094, 0.126, 0.091, 0.205, 0.255, 0.035];
     // Position der Gesichtsfront bleibt annähernd am Augenanker.
-    const animal=Object.hasOwn(F.AvatarProfile?.animals||{},profile.form);
-    if(animal)animalHead(p,head,profile.form,dark);
+    const animal=Object.hasOwn(furColors,profile.form);
+    const fur=animal?p.material(furColors[profile.form]):null;
+    if(animal)animalHead(p,head,profile.form,fur,dark);
     else {
     p.oval(head, skin, [0, -0.023, depth - 0.056], [faceWidth, faceHeight, depth]);
     const jaw = profile.form === "broad" || profile.form === "compact";
@@ -129,12 +159,15 @@
       }
     }
     }
-    p.oval(body, shirt, [0, -0.155 - torsoHeight, 0.065], [shoulders, torsoHeight, shoulders * 0.53]);
-    for (const sign of [-1, 1]) {
-      const sleeve = p.oval(body, shirt, [sign * shoulders * 0.81, -0.245, 0.065], [0.075, 0.108, 0.087]);
-      sleeve.rotation.z = sign * 0.27;
+    if(animal)animalBody(p,body,profile.form,fur,dark);
+    else {
+      p.oval(body, shirt, [0, -0.155 - torsoHeight, 0.065], [shoulders, torsoHeight, shoulders * 0.53]);
+      for (const sign of [-1, 1]) {
+        const sleeve = p.oval(body, shirt, [sign * shoulders * 0.81, -0.245, 0.065], [0.075, 0.108, 0.087]);
+        sleeve.rotation.z = sign * 0.27;
+      }
+      p.oval(body, skin, [0, -0.175, 0.04], [0.054, 0.075, 0.049]);
     }
-    p.oval(body, skin, [0, -0.175, 0.04], [0.054, 0.075, 0.049]);
     if (accessory === "hat") {
       p.mesh(head, new T.CylinderGeometry(0.128, 0.128, 0.013, 24), shirt, [0, 0.078, 0.035]);
       p.mesh(head, new T.CylinderGeometry(0.082, 0.088, 0.071, 24), shirt, [0, 0.115, 0.035]);
@@ -171,7 +204,7 @@
     const controllers = {}, hands = {};
     for (const side of ["left", "right"]) {
       controllers[side] = F.PicoModels.build(side);
-      hands[side] = hand(side, "#e7b694");
+      hands[side] = hand(side, animal ? furColors[profile.form] : "#e7b694");
     }
     const left = new T.Group(), right = new T.Group();
     left.add(controllers.left.group, hands.left.group);

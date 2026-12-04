@@ -97,8 +97,15 @@ F.getScene = () => ({addEventListener() {}, querySelectorAll(selector) {
   return selector === ".vr-action" ? [rayBoard] : selector === ".model-visual" ? [visualEntity] : [];
 }});
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../js/vr-tools.js"), "utf8"), {
-  window: {FKCVR: F}, THREE: {}, console: {info() {}}
+  window: {FKCVR: F}, THREE: {Color: class {r=0.8;g=0.8;b=0.8;}}, console: {info() {}}
 });
+const menu={...F.Menu,root:{},texture:{},ctx:new Proxy({}, {get:(target,key)=>target[key]||(()=>{})}),
+  getSelectedModel:()=>null,wrap:s=>s.split("\n"),page:"home"};
+menu.render();assert.ok(!menu.buttons.some(b=>b.label.includes("Admin")));
+F.Teaching={vrLeader:true,client:{policy:{}},label:key=>key};
+menu.render();assert.ok(menu.buttons.some(b=>b.label==="Lehrleitung · Admin"));
+menu.page="teaching";menu.render();
+for(const key of ["laser","paint","hideStudents"])assert.ok(menu.buttons.some(b=>b.label===key));
 let distances = [0.80, 0.81, 1];
 const ray = {ray: {direction: vector}, intersectObjects(objects) {
   return rayTargets.map((object, i) => ({object, distance: distances[i], point: vector}))

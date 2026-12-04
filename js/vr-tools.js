@@ -1222,6 +1222,7 @@
         settings: "Allgemeine Einstellungen",
         display: "Darstellung · Testprofil",
         teaching: "Lehrleitung",
+        "teaching-gather": "Lehrleitung · Gruppe sammeln",
         model: "Ausgewähltes 3D-Modell",
         "laser-drawing": "Laser und Zeichnen",
         colors: "Laser- und Malfarben",
@@ -1382,6 +1383,7 @@
           false,
           "room-help"
         );
+        if(F.Teaching?.vrLeader)button("Lehrleitung · Admin",()=>this.navigate("teaching"),"#d2e9ec");
         button("Tutorial starten", () => {
           this.close();
           if (F.Tutorial) F.Tutorial.start();
@@ -1405,7 +1407,7 @@
               "Vor dem Öffnen ein Modell greifen oder auswählen."
         );
 
-        text(
+        if(!F.Teaching?.vrLeader)text(
           "Raum wechseln: Menü schließen und eine Raumtafel\n" +
           "mit Laser + Trigger auswählen.\n" +
           "Am PC bleibt die Raumwahl im Browserpanel verfügbar."
@@ -1416,7 +1418,6 @@
        * ALLGEMEINE EINSTELLUNGEN
        */
       if (this.page === "settings") {
-        if(F.Teaching?.vrLeader)button("Lehrleitung",()=>this.navigate("teaching"),"#d2e9ec");
         button(F.Settings.showPointingHands ? "Anzeige: Zeigehände (mit Controllern)" : "Anzeige: Pico-Controller",
           () => {
             F.Settings.showPointingHands = !F.Settings.showPointingHands;
@@ -1459,7 +1460,7 @@
         for(const key of ["laser","paint","hideStudents"])
           button(F.Teaching.label(key,client.policy),send(key),"#d2e9ec",!!client.policy?.[key]);
         button("Gruppe hierher holen …",()=>this.navigate("teaching-gather"));
-        back("settings");
+        back("home");
         text("Laser sperren blendet Strahl und Punkt aus. Zielen und Klicken bleiben möglich.");
       }
       if(this.page === "teaching-gather" && F.Teaching?.vrLeader){

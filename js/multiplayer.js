@@ -36,6 +36,12 @@
       this.rigRotation = new T.Quaternion();
       this.urlInput = document.getElementById("multiplayer-url");
       this.codeInput = document.getElementById("multiplayer-code");
+      // Chromium (including Pico Browser) can mask a non-login field. Keep
+      // password masking in other browsers with the native password input.
+      if(window.CSS?.supports?.("-webkit-text-security", "disc")) {
+        this.codeInput.style.setProperty("-webkit-text-security", "disc");
+        this.codeInput.type = "text";
+      }
       this.button = document.getElementById("multiplayer-toggle");
       this.status = document.getElementById("multiplayer-status");
       this.availability = document.getElementById("multiplayer-availability");
