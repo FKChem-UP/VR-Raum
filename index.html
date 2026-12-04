@@ -6,7 +6,7 @@
 
   <title>FKC-VR – Virtuelle Festkörperchemie</title>
 
-  <link rel="stylesheet" href="./styles.css?v=9">
+  <link rel="stylesheet" href="./styles.css?v=10">
   <script defer src="./js/room-entry-gate.js?v=5"></script>
 
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
@@ -38,8 +38,8 @@
   <script defer src="./js/atom-plane.js?v=6"></script>
   <script defer src="./js/structure-analysis.js?v=2"></script>
   <script defer src="./js/hand-menu.js?v=64"></script>
-  <script defer src="./js/avatar-profile.js?v=4"></script>
-  <script defer src="./js/avatar-model.js?v=10"></script>
+  <script defer src="./js/avatar-profile.js?v=5"></script>
+  <script defer src="./js/avatar-model.js?v=11"></script>
   <script defer src="./js/pico-controller-model.js?v=7"></script>
   <script defer src="./js/bragg-tutorial.js?v=14"></script>
   <script defer src="./js/mirror-tutorial.js?v=14"></script>
@@ -57,7 +57,7 @@
   <script defer src="./js/welcome-demo.js"></script>
 
   <!-- Browserwerkzeuge und VR-Start; keine auswählbaren Raumthemes. -->
-  <script defer src="./js/browser-xr.js?v=9"></script>
+  <script defer src="./js/browser-xr.js?v=10"></script>
 
 
 
@@ -65,7 +65,7 @@
   <script defer src="./js/shared-annotations.js?v=3"></script>
   <script defer src="./js/shared-ink.js?v=1"></script>
   <script defer src="./js/teaching-controls.js?v=1"></script>
-  <script defer src="./js/multiplayer.js?v=26"></script>
+  <script defer src="./js/multiplayer.js?v=27"></script>
   <script defer src="./js/spectator-tutorial.js?v=2"></script>
   <script defer src="./js/spectator.js?v=8"></script>
   <script defer src="./js/app.js?v=27"></script>
@@ -112,31 +112,11 @@
       <label for="multiplayer-name">Anzeigename</label>
       <input id="multiplayer-name" type="text" maxlength="24" autocomplete="off">
       <label for="multiplayer-form">Avatarform</label>
-      <select id="multiplayer-form">
-        <option value="fox">Fuchs</option><option value="rabbit">Hase</option><option value="cat">Katze</option>
-        <option value="bear">Bär</option><option value="owl">Eule</option><option value="panda">Panda</option>
-        <option value="mouse">Maus</option><option value="penguin">Pinguin</option><option value="koala">Koala</option>
-        <option value="dog">Hund</option><option value="deer">Reh</option><option value="elephant">Elefant</option>
-        <option value="zebra">Zebra</option><option value="tiger">Tiger</option><option value="raccoon">Waschbär</option>
-        <option value="frog">Frosch</option><option value="crocodile">Krokodil</option>
-        <option value="classic">Standard</option><option value="slim">Schmal</option><option value="broad">Breit</option>
-        <option value="round">Rund</option><option value="tall">Länglich</option>
-        <option value="compact">Kompakt</option><option value="oval">Oval</option>
-      </select>
+      <select id="multiplayer-form"></select>
       <label for="multiplayer-color">Kleidungsfarbe</label>
-      <select id="multiplayer-color">
-        <option value="#31749b">Blau</option><option value="#ac406c">Pink</option>
-        <option value="#397d51">Grün</option><option value="#bd6030">Orange</option><option value="#7063a8">Violett</option>
-        <option value="#246f71">Türkis</option><option value="#925333">Braun</option>
-        <option value="#566478">Schiefer</option><option value="#966328">Ocker</option><option value="#4b7590">Stahlblau</option>
-      </select>
-      <label for="multiplayer-style">Stil</label>
-      <select id="multiplayer-style">
-        <option value="hat">Hut</option><option value="monocle">Monokel</option>
-        <option value="cape">Cape</option><option value="glasses">Brille</option><option value="mohawk">Irokesenschnitt</option>
-        <option value="hair">Locken</option><option value="crown">Krone</option><option value="antenna">Antenne</option>
-        <option value="headband">Stirnband</option><option value="none">Ohne Accessoire</option>
-      </select>
+      <select id="multiplayer-color"></select>
+      <label for="multiplayer-style">Frisur oder Accessoire</label>
+      <select id="multiplayer-style"></select>
       <figure style="margin: 12px 0">
         <canvas id="multiplayer-preview" width="208" height="176" aria-label="3D-Vorschau des Avatars"></canvas>
         <figcaption id="multiplayer-preview-caption">Vorschau · Rückseite für Cape und Frisur ansehen</figcaption>

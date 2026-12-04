@@ -49,6 +49,21 @@
       this.turn = document.getElementById("multiplayer-preview-turn");
       this.dice = document.getElementById("multiplayer-randomize");
       this.inputs = Object.fromEntries(["name", ...fields].map(key => [key, document.getElementById("multiplayer-" + key)]));
+      if(document.createElement){
+        const {formGroups,styleGroups,colorNames}=F.AvatarProfile;
+        const fill=(select,groups)=>{
+          const selected=select.value;
+          for(const [label,items] of Object.entries(groups)){
+            const group=document.createElement("optgroup");group.label=label;
+            for(const [value,text] of Object.entries(items)){
+              const option=document.createElement("option");option.value=value;option.textContent=text;group.appendChild(option);
+            }
+            select.appendChild(group);
+          }
+          if(selected)select.value=selected;
+        };
+        fill(this.inputs.form,formGroups);fill(this.inputs.style,styleGroups);fill(this.inputs.color,{"Farben":colorNames});
+      }
       this.urlInput.value = new URLSearchParams(window.location.search).get("multiplayer") ||
         "https://fkc-vr-multiplayer.onrender.com";
       this.toggle = async () => {

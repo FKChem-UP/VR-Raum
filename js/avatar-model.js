@@ -166,6 +166,86 @@
     };
   }
 
+  function extraStyle(p,head,body,id,accent,dark,eyes){
+    const oval=(parent,mat,at,size)=>p.mesh(parent,new T.SphereGeometry(1,12,8),mat,at,size);
+    const cap=(rt,rb,h,y,mat=accent)=>p.mesh(head,new T.CylinderGeometry(rt,rb,h,16),mat,[0,y,.034]);
+    const box=(parent,mat,at,size)=>p.mesh(parent,new T.BoxGeometry(...size),mat,at);
+    const paint=color=>p.material(color);
+    const pale=()=>paint("#f3eadb");
+    switch(id){
+      case "buzz": case "sidepart": case "bob": case "bun": case "ponytail": {
+        const hair=paint(({buzz:"#694132",sidepart:"#322623",bob:"#b46b43",bun:"#64432f",ponytail:"#aa7c49"})[id]);
+        oval(head,hair,[0,.066,.032],[.099,id==="buzz"?.040:.060,.090]);
+        if(id==="sidepart")oval(head,hair,[-.031,.077,-.030],[.066,.037,.048]).rotation.z=.28;
+        if(id==="bob"){
+          for(const sign of [-1,1])oval(head,hair,[sign*.077,-.025,.038],[.037,.105,.068]);
+          oval(head,hair,[0,-.023,.093],[.090,.102,.045]);
+        }
+        if(id==="bun")oval(head,hair,[0,.129,.086],[.051,.050,.047]);
+        if(id==="ponytail")oval(head,hair,[0,-.005,.130],[.027,.106,.037]).rotation.x=-.3;
+        break;
+      }
+      case "cap":
+        oval(head,accent,[0,.084,.035],[.103,.061,.093]);
+        oval(head,accent,[0,.064,-.059],[.087,.010,.071]);break;
+      case "beanie": {
+        const light=pale();oval(head,accent,[0,.098,.035],[.102,.074,.091]);cap(.103,.104,.030,.072);
+        oval(head,light,[0,.175,.033],[.024,.024,.024]);break;
+      }
+      case "beret":
+        oval(head,accent,[.017,.111,.039],[.121,.036,.103]).rotation.z=-.15;
+        oval(head,dark,[.016,.150,.040],[.012,.013,.010]);break;
+      case "topHat":
+        cap(.131,.131,.014,.078,dark);cap(.078,.085,.114,.140,dark);cap(.087,.088,.020,.101);break;
+      case "bucket": cap(.125,.136,.016,.073);cap(.089,.104,.069,.114);break;
+      case "wizard": {
+        cap(.134,.134,.015,.074);cap(0,.087,.171,.163);cap(.088,.092,.015,.094,dark);
+        box(head,paint("#e1bb55"),[0,.093,-.053],[.029,.023,.008]);break;
+      }
+      case "helmet": {
+        const safety=paint("#edbe41");oval(head,safety,[0,.083,.035],[.116,.065,.104]);cap(.120,.120,.013,.067,safety);
+        box(head,safety,[0,.129,.025],[.020,.029,.101]);break;
+      }
+      case "santa": {
+        const snow=pale();cap(.105,.109,.025,.073,snow);cap(0,.099,.145,.143,paint("#b23742"));
+        oval(head,snow,[0,.222,.034],[.027,.027,.027]);break;
+      }
+      case "sunglasses": case "squareGlasses": case "goggles": {
+        for(const sign of [-1,1]){
+          if(id==="sunglasses")oval(head,dark,[sign*eyes,0,-.070],[.030,.022,.009]);
+          if(id==="squareGlasses")for(const y of [-.021,.021])box(head,dark,[sign*eyes,y,-.070],[.051,.006,.009]);
+          if(id==="squareGlasses")for(const x of [-.024,.024])box(head,dark,[sign*eyes+x,0,-.070],[.006,.043,.009]);
+          if(id==="goggles")p.mesh(head,new T.TorusGeometry(.030,.009,6,16),accent,[sign*eyes,0,-.075]);
+        }
+        box(head,dark,[0,.006,-.075],[.029,.009,.008]);break;
+      }
+      case "visor":
+        cap(.101,.102,.018,.060);oval(head,dark,[0,.052,-.062],[.111,.012,.061]);break;
+      case "eyePatch":
+        cap(.097,.097,.010,.013,dark);oval(head,dark,[eyes,0,-.075],[.028,.025,.010]);break;
+      case "scarf": case "bandana":
+        oval(body,accent,[0,-.158,.029],[.094,.037,.081]);
+        if(id==="scarf")box(body,accent,[.041,-.243,-.035],[.058,.149,.020]).rotation.z=.12;
+        else p.mesh(body,new T.CylinderGeometry(.042,0,.070,3),accent,[0,-.198,-.049],[1,1,.25]);break;
+      case "bowTie": case "bow": {
+        const parent=id==="bow"?head:body,y=id==="bow"?.088:-.170,x=id==="bow"?.066:0;
+        for(const sign of [-1,1])oval(parent,accent,[x+sign*.027,y,-.059],[.029,.016,.012]).rotation.z=sign*.24;
+        oval(parent,dark,[x,y,-.071],[.012,.012,.010]);break;
+      }
+      case "headphones": case "earmuffs": {
+        const pad=id==="earmuffs"?pale():accent;
+        p.mesh(head,new T.TorusGeometry(.105,.008,6,16,Math.PI),dark,[0,.021,.034]);
+        for(const sign of [-1,1])oval(head,pad,[sign*.103,.002,.034],[.025,.043,.038]);break;
+      }
+      case "flower": {
+        const petal=pale();for(let i=0;i<5;i++){
+          const a=i*2*Math.PI/5;oval(head,petal,[.073+.027*Math.cos(a),.093+.027*Math.sin(a),-.035],[.017,.017,.010]);
+        }
+        oval(head,accent,[.073,.093,-.045],[.016,.016,.011]);break;
+      }
+    }
+  }
+
   function build(id, profile = {}) {
     const p = parts();
     const random = appearance(id);
@@ -200,7 +280,7 @@
     }
     p.oval(head, skin, [0, -0.029, -0.059], [0.018, 0.023, 0.021]);
     p.oval(head, dark, [0, jaw ? -0.073 : -0.067, jaw ? -0.063 : -0.053], [0.023, 0.006, 0.008]);
-    if (feminine) {
+    if (feminine && !["buzz","sidepart","bob","bun","ponytail"].includes(accessory)) {
       const hair = p.material("#493029");
       p.oval(head, hair, [0, 0.055, depth - 0.043], [faceWidth * 1.04, 0.059, depth * 0.93]);
       // Gesicht liegt bei −z; die breite hintere Haarpartie muss den Schädel
@@ -255,6 +335,8 @@
       p.mesh(head, new T.CylinderGeometry(0.096, 0.096, 0.019, 32), shirt, [0, 0.041, 0.035], [1, 1, 0.97]);
     } else if (accessory === "hair") {
       for (let i = -1; i <= 1; i++) p.oval(head, dark, [i * 0.049, 0.082 - i * 0.007, 0.030], [0.042, 0.038, 0.067]);
+    } else {
+      extraStyle(p,head,body,accessory,shirt,dark,animal?.042:eyes);
     }
     const controllers = {}, hands = {};
     for (const side of ["left", "right"]) {

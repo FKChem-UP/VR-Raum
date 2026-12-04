@@ -416,6 +416,13 @@
     return scene.is("vr-mode");
   }
 
+  function updateSidebar() {
+    const panel = document.getElementById("panel");
+    // A-Frame can set vr-mode even for its desktop fullscreen fallback.
+    // Only an actual immersive WebXR session requires hiding browser controls.
+    panel?.classList.toggle("in-vr", immersive() && !!scene.renderer?.xr?.getSession?.());
+  }
+
   function syncDesktopMenu() {
     const section = document.getElementById("desktop-menu");
     const list = document.getElementById("desktop-menu-buttons");
@@ -856,9 +863,7 @@
        * Browserpanel während einer VR-Sitzung ausblenden.
        * Keine Änderung an Raumgeometrie oder Hintergrund.
        */
-      const panel = document.getElementById("panel");
-
-      if (panel) panel.classList.toggle("in-vr", immersive());
+      updateSidebar();
 
       if (time - this.lastRefresh >= 150) {
         this.lastRefresh = time;

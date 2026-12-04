@@ -127,3 +127,20 @@ for(const form of animals){
   animal.dispose();assert.equal(torso.geometry.disposed,true);
 }
 console.log("Avatar: stabiles Aussehen, Körperteile, Zeigehände und Freigabe geprüft.");
+const {choices, styleGroups, formGroups, normalize} = require("../js/avatar-profile.js");
+assert.equal(choices.style.length,35);
+assert.equal(choices.color.length,15);
+assert.equal(Object.keys(styleGroups.Frisuren).length,7);
+const grouped=groups=>Object.values(groups).flatMap(group=>Object.keys(group));
+assert.deepEqual(grouped(styleGroups).sort(),[...choices.style].sort());
+assert.deepEqual(grouped(formGroups).sort(),[...choices.form].sort());
+for(const style of choices.style.slice(10)){
+  for(const form of ["broad","fox"]){
+    const plain=models.build("style",{form,style:"none"});
+    const styled=models.build("style",normalize({form,style,color:"#74b998"}));
+    const count=avatar=>avatar.head.children.length+avatar.body.children.length;
+    assert.ok(count(styled)>count(plain),`${form}: ${style} ergänzt Geometrie`);
+    assert.ok(count(styled)-count(plain)<=9,`${style}: höchstens neun einfache Meshes`);
+    plain.dispose();styled.dispose();
+  }
+}
